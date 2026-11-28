@@ -1,0 +1,42 @@
+雅思词库来源与转换说明
+添加日期：2026-11-28
+
+词库：IELTS 雅思，共 3575 个不重复词条。
+来源项目：RealKai42/qwerty-learner（Qwerty Learner）
+项目链接：https://github.com/RealKai42/qwerty-learner
+固定提交：06dcad0c3dfc25e709dfe0413483c03d4277f8da
+原文件：public/dicts/IELTS_3_T.json
+原文件链接：
+https://github.com/RealKai42/qwerty-learner/blob/06dcad0c3dfc25e709dfe0413483c03d4277f8da/public/dicts/IELTS_3_T.json
+原始字节 SHA-256：63f64c79c96270f2a74f7bfebe952efe1d4c1f09b887bc3e4560a989b8873ad1
+来源项目许可证：GNU General Public License v3.0，见本项目 LICENSE。
+来源许可证链接：
+https://github.com/RealKai42/qwerty-learner/blob/06dcad0c3dfc25e709dfe0413483c03d4277f8da/LICENSE
+原项目及其词库贡献者保留其署名和权利。
+
+本地输出：public/dicts/en/word/IELTS_3_T.json
+转换记录：scripts/ielts-source.json
+转换脚本：scripts/import-ielts.mjs
+
+转换规则
+- 保留原词序、词形及中文释义。
+- name 转为 word；ukphone/usphone 转为 phonetic0/phonetic1。
+- 中文释义转为 trans 数组；源数据未标注词性，因此不推断词性。
+- 根据词形 SHA-256 生成稳定且唯一的词条标识。
+- 补齐 TypeWords 所需的空数组与同根词结构。
+- 源数据没有例句、词源、近义词等扩展内容，不额外生成这些内容。
+- 少数原词条或短语缺少音标（18 个英音、41 个美音字段为空），保留原始空值；仍可使用原有在线发音。
+- 转换前校验源文件校验和、3575 词总数、词形与 ID 唯一性、释义和音标字段。
+- 输出文件采用 UTF-8；每个词条占一行，便于 Git 查看后续差异。
+
+重新生成
+在项目根目录，用 Node.js 执行：
+  node scripts/import-ielts.mjs
+脚本会下载上述固定版本并验证 SHA-256，再生成词库。
+也可使用已下载的原始文件离线生成：
+  node scripts/import-ielts.mjs .local/downloads/IELTS_3_T.qwerty.json
+已经提交的转换结果可直接使用；正常启动和重新构建无需再次下载。
+
+使用位置
+“单词”页的推荐区，或“选择词典”中的“国际考试”分类，选择“IELTS 雅思”。
+使用自己的每日新词数量和练习模式即可开始；原有词书与学习数据保持独立保存。

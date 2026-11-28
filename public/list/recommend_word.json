@@ -1,5 +1,26 @@
 [
   {
+    "id": "local-ielts",
+    "enName": "ielts",
+    "name": "IELTS 雅思",
+    "description": "雅思词库（3575词），含中文释义及英美音标；来源：Qwerty Learner。",
+    "categoryId": 2,
+    "url": "IELTS_3_T.json",
+    "length": 3575,
+    "language": "en",
+    "translateLanguage": "zh-CN",
+    "version": 1,
+    "type": "word",
+    "isDefault": false,
+    "recommended": true,
+    "createdAt": "2026-11-28 00:00:00",
+    "updatedAt": "2026-11-28 00:00:00",
+    "cover": null,
+    "hidden": false,
+    "category": "国际考试",
+    "tags": ["雅思", "IELTS"]
+  },
+  {
     "id": 1,
     "enName": "cet4",
     "name": "CET-4",

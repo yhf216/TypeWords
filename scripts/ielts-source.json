@@ -1,0 +1,10 @@
+{
+  "repository": "https://github.com/RealKai42/qwerty-learner",
+  "commit": "06dcad0c3dfc25e709dfe0413483c03d4277f8da",
+  "path": "public/dicts/IELTS_3_T.json",
+  "url": "https://raw.githubusercontent.com/RealKai42/qwerty-learner/06dcad0c3dfc25e709dfe0413483c03d4277f8da/public/dicts/IELTS_3_T.json",
+  "sha256": "63f64c79c96270f2a74f7bfebe952efe1d4c1f09b887bc3e4560a989b8873ad1",
+  "count": 3575,
+  "license": "GPL-3.0",
+  "output": "public/dicts/en/word/IELTS_3_T.json"
+}
