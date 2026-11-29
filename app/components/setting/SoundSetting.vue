@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { Option, Select, Slider, Switch, VolumeIcon } from '@/base'
 import SettingItem from './SettingItem.vue'
 import SoundMasterControl from './SoundMasterControl.vue'
 import { useSettingStore } from '@/core/stores/setting.ts'
 import { ENV, SoundFileOptions } from '@/core/config/env.ts'
-import { getBrowserKey, getAudioFileUrl, usePlayAudio } from '@/core/hooks/sound.ts'
+import { getBrowserKey, getAudioFileUrl, usePlayAudio, useTTsPlayAudio } from '@/core/hooks/sound.ts'
+import { getSpeechVoices } from '@/core/utils/speech'
 import {
   useSoundMasterSettings,
   SOUND_VOLUME_ITEMS,
@@ -33,18 +34,22 @@ const showSpeedSubsInMaster = computed(() => speedExpanded.value)
 const ttsVoiceList = ref<SpeechSynthesisVoice[]>([])
 const ttsSelectKey = ref(0)
 
+let removeVoiceListener: (() => void) | undefined
 onMounted(() => {
   if (typeof speechSynthesis === 'undefined') return
   const load = () => {
     ttsVoiceList.value = speechSynthesis
       .getVoices()
       .filter(v => v.lang.startsWith('en'))
-      .sort((a, b) => (b.localService ? 0 : 1) - (a.localService ? 0 : 1))
+      .sort((a, b) => Number(b.localService) - Number(a.localService))
     ttsSelectKey.value++
   }
   load()
-  speechSynthesis.onvoiceschanged = load
+  speechSynthesis.addEventListener('voiceschanged', load)
+  removeVoiceListener = () => speechSynthesis.removeEventListener('voiceschanged', load)
+  void getSpeechVoices(speechSynthesis).then(load)
 })
+onUnmounted(() => removeVoiceListener?.())
 
 const browserKey = getBrowserKey()
 
@@ -65,17 +70,10 @@ const currentTtsVoice = computed({
 })
 
 const exampleText = 'How are you? I am fine, thank you. And you?'
+const ttsPlay = useTTsPlayAudio()
 
 function previewTtsVoice(voiceName: string) {
-  if (typeof speechSynthesis === 'undefined') return
-  speechSynthesis.cancel()
-  const msg = new SpeechSynthesisUtterance(exampleText)
-  msg.lang = 'en-US'
-  msg.volume = settingStore.sentenceSoundVolume / 100
-  msg.rate = settingStore.sentenceSoundSpeed
-  const voice = ttsVoiceList.value.find(v => v.name === voiceName)
-  if (voice) msg.voice = voice
-  speechSynthesis.speak(msg)
+  ttsPlay(exampleText, { voiceName, volume: settingStore.sentenceSoundVolume / 100, rate: settingStore.sentenceSoundSpeed })
 }
 </script>
 

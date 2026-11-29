@@ -132,7 +132,7 @@ function onContextMenu(e: MouseEvent, word: ArticleWord, wordIndex: number) {
 // ============ 播放 ============
 let volumeIconRef = useTemplateRef('volumeIcon')
 function play() {
-  volumeIconRef.value.animate()
+  volumeIconRef.value?.animate()
   emit('play')
 }
 

@@ -30,7 +30,8 @@ export async function resolveWordLookup(rawWord: string): Promise<WordLookupReso
 
   const res = await queryWord({ word: query })
   const data = res.success && res.data ? res.data : null
-  lookupCache.set(query, data)
+  if (res.success) lookupCache.set(query, data)
+  if (lookupCache.size > 500) lookupCache.delete(lookupCache.keys().next().value!)
   return { query, candidates, data }
 }
 

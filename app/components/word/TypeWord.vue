@@ -21,7 +21,9 @@ import { useSettingStore } from '@/core/stores/setting.ts'
 import { usePlayWordAudio } from '@/core/hooks/sound.ts'
 import { useInjectedDisplayPolicy } from '@/core/composables/practice-words/usePracticeDisplayPolicy.ts'
 import { EventKey, useEvents } from '@/core/utils/eventBus.ts'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch, shallowRef, onUnmounted } from 'vue'
+import { queryWord } from '@/core/apis/words'
+import { mergeWordDetails } from '@/core/utils/word-details'
 import WordLookupPopover from '@/components/word/WordLookupPopover.vue'
 import { BaseButton, BaseIcon, Textarea, Toast, ToastComponent, Tooltip, VolumeIcon } from '@/base'
 import { useI18n } from 'vue-i18n'
@@ -61,6 +63,18 @@ const emit = defineEmits<{
 
 const settingStore = useSettingStore()
 const store = useBaseStore()
+const dictionaryDetail = shallowRef<Word | null>(null)
+const detailsWord = computed(() => mergeWordDetails(props.word, dictionaryDetail.value))
+let detailRequest = 0
+onUnmounted(() => { detailRequest++ })
+watch(() => props.word.word, async word => {
+  const request = ++detailRequest
+  dictionaryDetail.value = null
+  try {
+    const result = await queryWord({ word })
+    if (request === detailRequest) dictionaryDetail.value = result.data ?? null
+  } catch {}
+}, { immediate: true })
 
 // ============ 音频 ============
 const playWordAudio = usePlayWordAudio()
@@ -72,7 +86,7 @@ const typingCoreRef = $ref<InstanceType<typeof WordTypingCore>>()
 const wordMetaPanelRef = $ref<InstanceType<typeof WordMetaPanel>>()
 
 const typeWordController = usePracticeTypeWordController({
-  getWord: () => props.word,
+  getWord: () => detailsWord.value,
   getPracticeType: () => props.practiceType,
   getPhaseKey: () => props.phaseKey,
   getIsWordMasked: () => effective.value.isWordMasked,
@@ -100,7 +114,7 @@ function onTypingCoreComplete() {
   if (
     [WordPracticeType.FollowWrite, WordPracticeType.Spell].includes(props.practiceType) &&
     settingStore.practiceSentence &&
-    props.word.sentences.length
+    detailsWord.value.sentences.length
   ) {
     isTypingWord = false
     return wordMetaPanelRef.startPracticeSentence()
@@ -459,7 +473,7 @@ useEvents([
       <!--      不要加key，里面有个只显示一次的变量-->
       <WordMetaPanel
         ref="wordMetaPanelRef"
-        :word="word"
+        :word="detailsWord"
         @complete="onSentencePracticeComplete"
         :effective="effective"
         @wrong="emit('wrong')"

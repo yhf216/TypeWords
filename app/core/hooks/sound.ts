@@ -4,6 +4,8 @@ import { ref } from 'vue'
 
 import { ENV, PronunciationApi, SoundFileOptions } from '../config/env'
 import { Toast } from '@/base'
+import { withAppBaseURL } from '../utils/base-url'
+import { cancelBrowserSpeech, speakWithBrowser } from '../utils/speech'
 
 /**
  * 获取当前浏览器的 OS+浏览器 组合 key，用于 ttsVoiceMap 的索引
@@ -151,7 +153,9 @@ export function resetActiveWordPlayCount(word: string) {
 
 let cachedWordAudio: HTMLAudioElement | null = null
 let wordPlaybackGeneration = 0
-let ttsPlaybackGeneration = 0
+let stopAudio: (() => void) | undefined
+let speechRequest: AbortController | undefined
+let blobUrl: string | undefined
 
 function getCachedWordAudio(): HTMLAudioElement | null {
   if (!cachedWordAudio && typeof Audio !== 'undefined') {
@@ -162,17 +166,102 @@ function getCachedWordAudio(): HTMLAudioElement | null {
 
 export function cancelWordPracticeAudio() {
   wordPlaybackGeneration++
-  ttsPlaybackGeneration++
-  if (typeof speechSynthesis !== 'undefined') {
-    speechSynthesis.pause()
-    speechSynthesis.cancel()
-  }
+  cancelBrowserSpeech()
+  stopAudio?.()
+  speechRequest?.abort()
+  speechRequest = undefined
+  if (blobUrl) URL.revokeObjectURL(blobUrl)
+  blobUrl = undefined
   const wordAudio = getCachedWordAudio()
   if (wordAudio) {
     wordAudio.onended = null
     wordAudio.onerror = null
+    wordAudio.onplay = null
     wordAudio.pause()
-    wordAudio.currentTime = 0
+    try { wordAudio.currentTime = 0 } catch {}
+  }
+}
+
+export interface TTsPlayOptions {
+  rate?: number
+  volume?: number
+  pitch?: number
+  lang?: string
+  voiceName?: string
+  onEnd?: () => void
+  onError?: () => void
+  onPlay?: () => void
+}
+
+function playMedia(url: string, generation: number, options: TTsPlayOptions): Promise<boolean> {
+  const audio = getCachedWordAudio()
+  if (!audio || generation !== wordPlaybackGeneration) return Promise.resolve(false)
+  return new Promise(resolve => {
+    let finished = false
+    let timer: ReturnType<typeof setTimeout>
+    const finish = (ok: boolean) => {
+      if (finished) return
+      finished = true
+      clearTimeout(timer)
+      audio.onplay = audio.onended = audio.onerror = null
+      if (stopAudio === cancel) stopAudio = undefined
+      if (!ok) audio.pause()
+      resolve(ok && generation === wordPlaybackGeneration)
+    }
+    const cancel = () => finish(false)
+    stopAudio = cancel
+    audio.onplay = () => {
+      clearTimeout(timer)
+      options.onPlay?.()
+      timer = setTimeout(() => finish(false), 120000)
+    }
+    audio.onended = () => finish(true)
+    audio.onerror = () => finish(false)
+    audio.volume = Math.max(0, Math.min(1, options.volume ?? 1))
+    audio.playbackRate = Math.max(0.25, Math.min(4, options.rate ?? 1))
+    audio.src = url
+    timer = setTimeout(() => finish(false), 5000)
+    try { void audio.play().catch(() => finish(false)) } catch { finish(false) }
+  })
+}
+
+async function playSpeechFallback(text: string, generation: number, options: TTsPlayOptions, allowOnline: boolean) {
+  const current = () => generation === wordPlaybackGeneration
+  let ok = false
+  try {
+    ok = await speakWithBrowser(text, {
+      isCurrent: current, rate: options.rate ?? 1, volume: options.volume ?? 1,
+      pitch: options.pitch, lang: options.lang ?? 'en-US', voiceName: options.voiceName, onPlay: options.onPlay,
+    })
+  } catch {}
+  if (!current()) return
+  if (!ok) {
+    const controller = new AbortController()
+    speechRequest = controller
+    const timer = setTimeout(() => controller.abort(), 18000)
+    try {
+      const response = await fetch(withAppBaseURL(`/api/local-speech?text=${encodeURIComponent(text)}`), { signal: controller.signal })
+      if (response.ok && current()) {
+        const audio = await response.blob()
+        if (current()) {
+          blobUrl = URL.createObjectURL(audio)
+          ok = await playMedia(blobUrl, generation, options)
+        }
+      }
+    } catch {} finally {
+      clearTimeout(timer)
+      if (speechRequest === controller) speechRequest = undefined
+    }
+  }
+  if (!current()) return
+  if (!ok && allowOnline) {
+    ok = await playMedia(`${PronunciationApi}${encodeURIComponent(text)}&type=${options.lang === 'en-GB' ? 1 : 2}`, generation, options)
+  }
+  if (!current()) return
+  if (ok) options.onEnd?.()
+  else {
+    Toast.error('发音失败，请检查音量和网络，或在音效设置中选择本地英文语音。')
+    options.onError?.()
   }
 }
 
@@ -209,82 +298,39 @@ export function usePlayWordAudio() {
       }, 5000)
     }
     // console.log('playAudio-handle', handle, playbackRate)
-    let url = `${PronunciationApi}${word}&type=2`
-    if (settingStore.soundType === 'uk') {
-      url = `${PronunciationApi}${word}&type=1`
+    const options = {
+      rate: playbackRate, volume: settingStore.wordSoundVolume / 100, onEnd, onPlay,
+      lang: settingStore.soundType === 'uk' ? 'en-GB' : 'en-US',
+      voiceName: settingStore.ttsVoiceMap?.find(v => v.key === getBrowserKey())?.voice,
     }
-    let onended = () => {
+    const url = `${PronunciationApi}${encodeURIComponent(word)}&type=${settingStore.soundType === 'uk' ? 1 : 2}`
+    void playMedia(url, generation, options).then(ok => {
       if (generation !== wordPlaybackGeneration) return
-      onEnd?.()
-    }
-    wordAudio.onended = onended
-    wordAudio.onplay = () => onPlay?.()
-    wordAudio.onerror = () => {
-      if (generation !== wordPlaybackGeneration) return
-      const ttsPlay = useTTsPlayAudio()
-      ttsPlay(word, { rate: playbackRate, onEnd: onended })
-    }
-    wordAudio.src = url
-    wordAudio.volume = settingStore.wordSoundVolume / 100
-    wordAudio.playbackRate = playbackRate
-    void wordAudio.play()
+      if (ok) onEnd?.()
+      else return playSpeechFallback(word, generation, options, false)
+    }).catch(() => { if (generation === wordPlaybackGeneration) Toast.error('暂时无法播放发音，请稍后重试。') })
   }
 
   return playAudio
-}
-
-function getVoicesAsync() {
-  return new Promise(resolve => {
-    const voices = speechSynthesis.getVoices()
-    if (voices.length) return resolve(voices)
-
-    speechSynthesis.onvoiceschanged = () => {
-      resolve(speechSynthesis.getVoices())
-    }
-  })
-}
-
-export interface TTsPlayOptions {
-  rate?: number
-  volume?: number
-  pitch?: number
-  lang?: string
-  onEnd?: () => void
 }
 
 export function useTTsPlayAudio() {
   const settingStore = useSettingStore()
 
   function play(text: string, options: TTsPlayOptions = {}) {
-    if (!text || typeof speechSynthesis === 'undefined') return
-    const generation = ++ttsPlaybackGeneration
-    speechSynthesis.cancel() // 防止 Chrome 队列卡死
-    let msg = new SpeechSynthesisUtterance(text)
-    msg.rate = options.rate ?? settingStore.wordSoundSpeed
-    msg.volume = options.volume ?? settingStore.wordSoundVolume / 100
-    msg.pitch = options.pitch ?? 1
-    msg.lang = options.lang ?? 'en-US'
-    msg.onend = () => options.onEnd?.()
-    msg.onerror = () => options.onEnd?.()
-    getVoicesAsync().then((voices: any[]) => {
-      if (generation !== ttsPlaybackGeneration) return
-      // 优先使用用户在当前浏览器配置的声色
-      const browserKey = getBrowserKey()
-      const savedVoiceName = settingStore?.ttsVoiceMap?.find(v => v.key === browserKey)?.voice
-      if (savedVoiceName) {
-        const savedVoice = voices.find(v => v.name === savedVoiceName)
-        if (savedVoice) {
-          msg.voice = savedVoice
-          speechSynthesis.speak(msg)
-          return
-        }
+    if (!text) return
+    cancelWordPracticeAudio()
+    const generation = wordPlaybackGeneration
+    void playSpeechFallback(text, generation, {
+      rate: settingStore.wordSoundSpeed, volume: settingStore.wordSoundVolume / 100,
+      lang: settingStore.soundType === 'uk' ? 'en-GB' : 'en-US',
+      voiceName: settingStore.ttsVoiceMap?.find(v => v.key === getBrowserKey())?.voice,
+      ...options,
+    }, true).catch(() => {
+      if (generation === wordPlaybackGeneration) {
+        Toast.error('暂时无法播放发音，请稍后重试。')
+        options.onError?.()
       }
-      // 回退：优先找 Emma / US，否则取第一个英文声色
-      let voiceList = voices.filter(v => v.lang === 'en-US')
-      if (voiceList && voiceList.length) {
-        msg.voice = voiceList.find(v => v.name.includes('US') || v.name.includes('Emma')) ?? voiceList[0]
-      }
-      speechSynthesis.speak(msg)
     })
   }
 

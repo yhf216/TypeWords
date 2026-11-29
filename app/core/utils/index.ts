@@ -374,7 +374,7 @@ export async function _getDictDataByUrl(val: DictResource, type: DictType = Dict
     if (type === DictType.article) {
       return getDefaultDict({ ...val, articles: s })
     } else {
-      return getDefaultDict({ ...val, words: s })
+      return getDefaultDict({ ...val, words: s.map(word => getDefaultWord(word)) })
     }
   }
   return getDefaultDict()

@@ -3,7 +3,7 @@ import { BaseIcon, Close, VolumeIcon } from '@/base'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSettingStore } from '@/core/stores/setting.ts'
-import { usePlayWordAudio } from '@/core/hooks/sound.ts'
+import { usePlayWordAudio, useTTsPlayAudio } from '@/core/hooks/sound.ts'
 import { closeWordLookup, wordLookupState } from '@/core/hooks/useWordLookup.ts'
 import { openWordCollectPicker } from '@/core/hooks/useWordCollectPicker.ts'
 import { getDefaultWord } from '@/core/types/func.ts'
@@ -12,6 +12,8 @@ import TranslationList from './TranslationList.vue'
 const { t: $t } = useI18n()
 const settingStore = useSettingStore()
 const playWordAudio = usePlayWordAudio()
+const ttsPlay = useTTsPlayAudio()
+const playSentence = (text: string) => ttsPlay(text, { volume: settingStore.sentenceSoundVolume / 100, rate: settingStore.sentenceSoundSpeed })
 const popover = ref<HTMLElement | null>(null)
 const dictionaryTabs = [
   { value: 'youdao', label: '有道词典' },
@@ -181,14 +183,8 @@ watch(
             role="tabpanel"
             :aria-labelledby="`word-lookup-tab-${activeDictionary}`"
           >
-            <iframe
-              :key="dictionaryUrl"
-              :src="dictionaryUrl"
-              :title="`${dictionaryLabel}：${wordLookupState.queryWord}`"
-              class="dictionary-frame"
-              sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
-              referrerpolicy="no-referrer"
-            />
+            <p class="text-sm color-gray my-3">可在新窗口使用在线词典查询释义与例句。</p>
+            <a :href="dictionaryUrl" target="_blank" rel="noopener noreferrer" class="text-link">打开{{ dictionaryLabel }}</a>
           </div>
         </template>
         <template v-else-if="wordLookupState.data">
@@ -212,6 +208,17 @@ watch(
             :show-full="true"
             :pos-space="false"
           />
+          <p v-if="wordLookupState.data.definition" class="mt-3 text-sm whitespace-pre-line">{{ wordLookupState.data.definition }}</p>
+          <div v-if="wordLookupState.data.sentences?.length" class="mt-3 flex flex-col gap-3">
+            <div v-for="sentence in wordLookupState.data.sentences.slice(0, 3)" :key="sentence.c">
+              <div class="flex items-start gap-2">
+                <span>{{ sentence.c }}</span>
+                <VolumeIcon :cb="() => playSentence(sentence.c)" title="播放例句" />
+              </div>
+              <div class="text-sm color-gray mt-1">{{ sentence.cn }}</div>
+            </div>
+          </div>
+          <a :href="dictionaryUrl" target="_blank" rel="noopener noreferrer" class="text-link text-sm mt-3 inline-block">更多在线释义</a>
         </template>
       </div>
     </Transition>
@@ -224,7 +231,7 @@ watch(
   z-index: 10000;
   box-sizing: border-box;
   width: max-content;
-  max-width: min(22rem, calc(100vw - 16px));
+  max-width: min(32rem, calc(100vw - 16px));
   min-width: min(15rem, calc(100vw - 16px));
   max-height: calc(100dvh - 16px);
   overflow: auto;
@@ -238,8 +245,8 @@ watch(
 
 .word-lookup-popover--external {
   transform: translate(-50%, -50%);
-  width: min(64rem, calc(100vw - 16px));
-  max-width: min(64rem, calc(100vw - 16px));
+  width: min(32rem, calc(100vw - 16px));
+  max-width: min(32rem, calc(100vw - 16px));
 }
 
 .dictionary-tabs {

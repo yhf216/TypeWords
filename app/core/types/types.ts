@@ -8,6 +8,7 @@ export type WordSubContent = {
   cn: string
 }
 export type Word = {
+  definition?: string
   id?: string
   custom?: boolean
   word: string

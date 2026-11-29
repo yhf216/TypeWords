@@ -1,7 +1,7 @@
 import type { Article, Sentence } from '../types'
 import { getDefaultArticleWord, getDefaultDict, PracticeArticleWordType } from '../types'
 import { _nextTick, cloneDeep, ensureCustomDictCopy } from '../utils'
-import { usePlayWordAudio, useTTsPlayAudio } from './sound'
+import { usePlayWordAudio, useTTsPlayAudio, cancelWordPracticeAudio } from './sound'
 import { getSentenceAllText, getSentenceAllTranslateText } from './translate'
 import { useBaseStore } from '../stores/base'
 import { useRuntimeStore } from '../stores/runtime'
@@ -342,42 +342,49 @@ export function splitCNArticle2(text: string): string {
 }
 
 export function usePlaySentenceAudio() {
-  const playWordAudio = usePlayWordAudio()
-  let timer = 0
-  let onEndCb = null
+  const ttsPlay = useTTsPlayAudio()
+  const settingStore = useSettingStore()
+  let timer: ReturnType<typeof setTimeout>
+  let generation = 0
 
   function playSentenceAudio(sentence: Sentence, ref?: HTMLAudioElement, onEnd?: () => void) {
+    const current = ++generation
+    clearTimeout(timer)
+    const fallback = () => ttsPlay(sentence.text, {
+      volume: settingStore.articleSoundVolume / 100,
+      rate: settingStore.articleSoundSpeed,
+      onEnd: () => { if (current === generation) onEnd?.() },
+    })
     if (sentence.audioPosition?.length && ref && ref.src) {
-      if (onEndCb) {
-        onEndCb()
-        onEndCb = null
-      }
-      clearTimeout(timer)
-      onEndCb = () => onEnd?.()
-      ref.onerror = onEndCb
-      if (ref.played) {
+      cancelWordPracticeAudio()
+      let finished = false
+      const finish = (ok: boolean) => {
+        if (current !== generation || finished) return
+        finished = true
+        clearTimeout(timer)
+        ref.onended = ref.onerror = ref.onplaying = null
         ref.pause()
+        if (ok) onEnd?.()
+        else fallback()
       }
-      let start = sentence.audioPosition[0]
-      // ref.volume = settingStore.wordSoundVolume / 100
-      ref.currentTime = start
-      ref.play()
-      let end = sentence.audioPosition?.[1]
-      // console.log(sentence.audioPosition,(end - start) * 1000)
-
-      if (end && end !== -1) {
-        timer = setTimeout(
-          () => {
-            ref.pause()
-            onEndCb()
-          },
-          ((end - start) / ref.playbackRate) * 1000
-        )
-      } else {
-        ref.onended = onEndCb
+      const start = sentence.audioPosition[0]
+      const end = sentence.audioPosition[1]
+      ref.onended = () => finish(true)
+      ref.onerror = () => finish(false)
+      ref.onplaying = () => {
+        clearTimeout(timer)
+        if (end && end > start) timer = setTimeout(() => finish(true), ((end - start) / ref.playbackRate) * 1000)
       }
+      ref.pause()
+      ref.volume = settingStore.articleSoundVolume / 100
+      ref.playbackRate = settingStore.articleSoundSpeed
+      timer = setTimeout(() => finish(false), 5000)
+      try {
+        ref.currentTime = start
+        void ref.play().catch(() => finish(false))
+      } catch { finish(false) }
     } else {
-      playWordAudio(sentence.text, false, onEnd)
+      fallback()
     }
   }
 
@@ -407,13 +414,13 @@ export function usePlayArticleTextAudio() {
     clearTimeout(timer)
 
     if (hasValidArticleTextAudioPosition(target) && ref?.src) {
-      if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel()
+      cancelWordPracticeAudio()
       ref.pause()
       let start = Number(target.start)
       ref.volume = settingStore.articleSoundVolume / 100
       ref.playbackRate = settingStore.articleSoundSpeed
       ref.currentTime = start
-      ref.play()
+      void ref.play().catch(() => ttsPlayAudio(target.text, { volume: settingStore.articleSoundVolume / 100, rate: settingStore.articleSoundSpeed }))
 
       let end = Number(target.end)
       if (Number.isFinite(end) && end !== -1) {
