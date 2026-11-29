@@ -1,0 +1,56 @@
+本地词库、词典与阅读资料
+更新日期：2026-11-29
+
+使用入口
+- 单词页“推荐”与“选择词典”：雅思优先，另有四六级、考研、专四专八、托福、GRE、GMAT、SAT、商务英语、中小学教材、听力及专业词汇。
+- 学习页点击例句中的单词：查询本地词典，可查看中文释义、英文释义和可用例句。
+- 点击例句旁的扬声器或设置的快捷键：朗读例句。
+- 文章页：6部完整英文原著，按约650词的阅读片段分组；同时保留仓库提供的新概念1示例课文。
+- 原著提供英文原文，不含人工中文译文；浏览器及本机语音可朗读。
+
+实际数量
+以 public/library-manifest.json 和 public/list/article.json 为准。
+“学习词条总数”跨书重复计算，不能视为不同单词的数量。
+本地字典约78万条；雅思3575词中3516词有真实来源的例句。缺例句的词不伪造示例。
+源数据中没有词形的空记录会被跳过，重复词书与重复词条会去重；记录保留在清单中。
+
+固定来源
+1. Qwerty Learner：https://github.com/RealKai42/qwerty-learner
+   提交：06dcad0c3dfc25e709dfe0413483c03d4277f8da
+   用途：英文词书及分类、中文释义、音标。
+   许可：GPL-3.0，完整许可证见 public/library-licenses/Qwerty-Learner-LICENSE.txt。
+2. kajweb/dict：https://github.com/kajweb/dict
+   提交：3992bcb94c800a2fd38a9fd6ff95b2353e755363
+   用途：81份公开详细词库中的释义、双语例句、短语、近义词及同根词。
+   原仓库声明数据来自有道背单词；原仓库未提供统一许可证，不将这部分资料标为本项目原创或重新授予许可。
+3. ECDICT：https://github.com/skywind3000/ECDICT
+   提交：39cfb9672c0906b63569e0453c2e6abfb9ab182a
+   用途：完整英汉词典及英文释义、通用音标。
+   许可：MIT，完整许可证见 public/library-licenses/ECDICT-LICENSE.txt。
+4. Project Gutenberg / GITenberg：完整英文原著。
+   书目：《爱丽丝漫游奇境》《爱丽丝镜中奇遇》《福尔摩斯冒险史》《金银岛》《傲慢与偏见》《时间机器》。
+   下载自固定 Git 版本的 GITenberg 镜像。各本提交、原文件路径及校验值见 scripts/library-sources.json。
+   完整原文及 Project Gutenberg 许可声明保留于 public/reading-sources/。
+
+生成与验证
+在项目根目录执行，Python 仅需标准库，Node.js 使用本项目的独立运行环境或兼容版本：
+  python scripts/fetch-local-library.py
+  node scripts/extract-qwerty-catalog.cjs
+  python scripts/build-local-library.py
+  python scripts/build-local-readers.py
+  python scripts/validate-local-library.py
+  pnpm test
+  pnpm run build
+已经生成的本地资料随 Git 提交保存；日常使用和普通重新构建无需再下载源文件。
+大型原始文件在 .local/sources 中；每次下载均核对固定版本的 Git blob 校验值，可断点续跑。
+转换结果使用 UTF-8。学习词书保留原词序，雅思原有词条 ID 和词书 ID 保持不变。
+查词索引按256个桶保存，服务按需读取并限制缓存数量，不向浏览器一次发送整个字典。
+
+本次修复
+- 查词改为本机字典接口优先，本地部署不再访问未配置的 localhost:80 后端。
+- 未收录词改为在线词典新窗口链接，避免第三方词典拒绝 iframe 嵌入导致空白。
+- 音色列表等待设有超时，并使用独立事件监听；设置页与播放页不会相互覆盖监听。
+- 默认优先本地英文音色；选中的在线音色出错时重试本地音色。
+- 浏览器语音不可用时尝试 Windows 本地英文语音（本机有 Microsoft Zira Desktop）；成功生成的 WAV 自动缓存。
+- 音频加载失败或浏览器拒绝播放时执行回退；取消后的旧词不会继续播放例句，错误不会冒充播放完成。
+- 保留既有的桌面单一快捷方式、浏览器数据目录和本机访问地址。

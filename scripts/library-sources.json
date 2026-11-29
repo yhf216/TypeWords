@@ -1,0 +1,117 @@
+{
+  "projects": [
+    {
+      "repository": "kajweb/dict",
+      "commit": "3992bcb94c800a2fd38a9fd6ff95b2353e755363",
+      "treeFile": "kajweb-dict-tree.json",
+      "directory": "rich",
+      "files": [
+        "bookLists.txt",
+        "README.md"
+      ],
+      "patterns": [
+        [
+          "book/",
+          ".zip"
+        ]
+      ]
+    },
+    {
+      "repository": "RealKai42/qwerty-learner",
+      "commit": "06dcad0c3dfc25e709dfe0413483c03d4277f8da",
+      "treeFile": "RealKai42-qwerty-learner-tree.json",
+      "directory": "qwerty",
+      "files": [
+        "src/resources/dictionary.ts",
+        "LICENSE",
+        "README.md"
+      ],
+      "patterns": [
+        [
+          "public/dicts/",
+          ".json"
+        ]
+      ]
+    },
+    {
+      "repository": "skywind3000/ECDICT",
+      "commit": "39cfb9672c0906b63569e0453c2e6abfb9ab182a",
+      "treeFile": "skywind3000-ECDICT-tree.json",
+      "directory": "ecdict",
+      "files": [
+        "ecdict.csv",
+        "LICENSE",
+        "README.md"
+      ],
+      "patterns": []
+    }
+  ],
+  "readers": [
+    {
+      "id": 11,
+      "title": "Alice in Wonderland",
+      "translation": "爱丽丝漫游奇境",
+      "repository": "https://github.com/GITenberg/Alice-s-Adventures-in-Wonderland_11",
+      "commit": "7f18748e114b994d5d9454d5793581bc0b9cf9d7",
+      "path": "11-0.txt",
+      "url": "https://raw.githubusercontent.com/GITenberg/Alice-s-Adventures-in-Wonderland_11/7f18748e114b994d5d9454d5793581bc0b9cf9d7/11-0.txt",
+      "blobSha": "0f25e9af379233267a09623e0c650472f9e463ea",
+      "license": "Project Gutenberg License; original text includes the full notice"
+    },
+    {
+      "id": 1342,
+      "title": "Pride and Prejudice",
+      "translation": "傲慢与偏见",
+      "repository": "https://github.com/GITenberg/Pride-and-Prejudice_1342",
+      "commit": "81db45c9c48c592f0b77f01fc59e677ad0a5634e",
+      "path": "1342-0.txt",
+      "url": "https://raw.githubusercontent.com/GITenberg/Pride-and-Prejudice_1342/81db45c9c48c592f0b77f01fc59e677ad0a5634e/1342-0.txt",
+      "blobSha": "20c3737a33af2501e4c0597285ad630ef42e8e46",
+      "license": "Project Gutenberg License; original text includes the full notice"
+    },
+    {
+      "id": 1661,
+      "title": "The Adventures of Sherlock Holmes",
+      "translation": "福尔摩斯冒险史",
+      "repository": "https://github.com/GITenberg/The-Adventures-of-Sherlock-Holmes_1661",
+      "commit": "7e5dd2703fbf503c004063e96ab7c61262375e5f",
+      "path": "1661.txt",
+      "url": "https://raw.githubusercontent.com/GITenberg/The-Adventures-of-Sherlock-Holmes_1661/7e5dd2703fbf503c004063e96ab7c61262375e5f/1661.txt",
+      "blobSha": "70349ec04e577406123e9d89af4863cd610ccc1e",
+      "license": "Project Gutenberg License; original text includes the full notice"
+    },
+    {
+      "id": 35,
+      "title": "The Time Machine",
+      "translation": "时间机器",
+      "repository": "https://github.com/GITenberg/The-Time-Machine_35",
+      "commit": "154a5c628743bd7d35d1af0fc4bcc017f0e111e1",
+      "path": "35-0.txt",
+      "url": "https://raw.githubusercontent.com/GITenberg/The-Time-Machine_35/154a5c628743bd7d35d1af0fc4bcc017f0e111e1/35-0.txt",
+      "blobSha": "419c78ce03f41984ef14913739b48d9332bd2801",
+      "license": "Project Gutenberg License; original text includes the full notice"
+    },
+    {
+      "id": 12,
+      "title": "Through the Looking-Glass",
+      "translation": "爱丽丝镜中奇遇",
+      "repository": "https://github.com/GITenberg/Through-the-Looking-Glass_12",
+      "commit": "46dc9d18c6a61f94f15e9fb8977416c167fb3415",
+      "path": "12-0.txt",
+      "url": "https://raw.githubusercontent.com/GITenberg/Through-the-Looking-Glass_12/46dc9d18c6a61f94f15e9fb8977416c167fb3415/12-0.txt",
+      "blobSha": "234dfd1b72a9743955e828b3052cb0e5680ef949",
+      "license": "Project Gutenberg License; original text includes the full notice"
+    },
+    {
+      "id": 120,
+      "title": "Treasure Island",
+      "translation": "金银岛",
+      "repository": "https://github.com/GITenberg/Treasure-Island_120",
+      "commit": "46f38f7b63dbda34415ce29ef5548023a8ba8dda",
+      "path": "120-0.txt",
+      "url": "https://raw.githubusercontent.com/GITenberg/Treasure-Island_120/46f38f7b63dbda34415ce29ef5548023a8ba8dda/120-0.txt",
+      "blobSha": "62b1b885348db2ef09486c26d6d228064e49e627",
+      "license": "Project Gutenberg License; original text includes the full notice"
+    }
+  ]
+}

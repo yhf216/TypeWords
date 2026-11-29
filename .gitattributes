@@ -1,0 +1,6 @@
+* text=auto
+public/dicts/**/*.json text eol=lf
+public/dictionary/*.json text eol=lf
+public/list/*.json text eol=lf
+# Preserve original Gutenberg text bytes and license notices.
+public/reading-sources/*.txt -text whitespace=-blank-at-eol,-blank-at-eof

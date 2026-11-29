@@ -1,0 +1,39 @@
+{
+  "generatedAt": "2026-11-29",
+  "books": 343,
+  "studyEntries": 457715,
+  "dictionaryEntries": 779995,
+  "entriesWithExamples": 21012,
+  "shards": 256,
+  "hash": "FNV-1a UTF-32 code points, low byte",
+  "skippedInvalidEntries": [
+    {
+      "file": "tingshuokaoshi.json",
+      "reason": "Source entry has no word name"
+    },
+    {
+      "file": "IELTS-listening-18days-day8.json",
+      "reason": "Source entry has no word name"
+    }
+  ],
+  "sources": [
+    {
+      "name": "Qwerty Learner",
+      "repository": "https://github.com/RealKai42/qwerty-learner",
+      "commit": "06dcad0c3dfc25e709dfe0413483c03d4277f8da",
+      "license": "GPL-3.0"
+    },
+    {
+      "name": "kajweb/dict",
+      "repository": "https://github.com/kajweb/dict",
+      "commit": "3992bcb94c800a2fd38a9fd6ff95b2353e755363",
+      "license": "Source repository does not specify a license"
+    },
+    {
+      "name": "ECDICT",
+      "repository": "https://github.com/skywind3000/ECDICT",
+      "commit": "39cfb9672c0906b63569e0453c2e6abfb9ab182a",
+      "license": "MIT"
+    }
+  ]
+}

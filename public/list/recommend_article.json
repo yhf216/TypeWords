@@ -3,10 +3,10 @@
     "id": 246,
     "enName": "nce1",
     "name": "新概念英语1",
-    "description": "第一册《英语初阶》讲练基本语音、语调、语法、词法、句法及句型结构，是练好英语基本功的关键。",
+    "description": "仓库随附的新概念英语1示例课文，共5篇。",
     "categoryId": 4,
     "url": "NCE_1.json",
-    "length": 72,
+    "length": 5,
     "language": "en",
     "translateLanguage": "zh_CN",
     "version": 1,
@@ -16,9 +16,62 @@
     "userId": "00000000-0000-0000-0000-000000000001",
     "createdAt": "2026-05-12 02:04:50.831091",
     "updatedAt": "2026-06-03 15:27:15.113708",
-    "cover": "\/imgs\/covers\/nce-1.png",
+    "cover": "/imgs/covers/nce-1.png",
     "hidden": false,
     "category": "文章学习",
-    "tags": ["新概念英语"]
+    "tags": [
+      "新概念英语"
+    ]
+  },
+  {
+    "id": "reader-pg11",
+    "enName": "pg11",
+    "name": "爱丽丝漫游奇境（英文原著）",
+    "description": "完整英文原著，按阅读片段分组；不含人工中文译文，支持例句查词和朗读。",
+    "url": "PG_11.json",
+    "length": 39,
+    "language": "en",
+    "translateLanguage": "en",
+    "version": 1,
+    "type": "article",
+    "category": "英文原著",
+    "tags": [
+      "阅读",
+      "英文原文"
+    ]
+  },
+  {
+    "id": "reader-pg1342",
+    "enName": "pg1342",
+    "name": "傲慢与偏见（英文原著）",
+    "description": "完整英文原著，按阅读片段分组；不含人工中文译文，支持例句查词和朗读。",
+    "url": "PG_1342.json",
+    "length": 173,
+    "language": "en",
+    "translateLanguage": "en",
+    "version": 1,
+    "type": "article",
+    "category": "英文原著",
+    "tags": [
+      "阅读",
+      "英文原文"
+    ]
+  },
+  {
+    "id": "reader-pg1661",
+    "enName": "pg1661",
+    "name": "福尔摩斯冒险史（英文原著）",
+    "description": "完整英文原著，按阅读片段分组；不含人工中文译文，支持例句查词和朗读。",
+    "url": "PG_1661.json",
+    "length": 148,
+    "language": "en",
+    "translateLanguage": "en",
+    "version": 1,
+    "type": "article",
+    "category": "英文原著",
+    "tags": [
+      "阅读",
+      "英文原文"
+    ]
   }
 ]

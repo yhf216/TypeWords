@@ -3,22 +3,52 @@
     "id": "local-ielts",
     "enName": "ielts",
     "name": "IELTS 雅思",
-    "description": "雅思词库（3575词），含中文释义及英美音标；来源：Qwerty Learner。",
-    "categoryId": 2,
+    "description": "雅思3575词，已补充双语例句、短语、近义词及同根词信息。",
     "url": "IELTS_3_T.json",
     "length": 3575,
     "language": "en",
     "translateLanguage": "zh-CN",
-    "version": 1,
+    "version": 2,
     "type": "word",
-    "isDefault": false,
-    "recommended": true,
-    "createdAt": "2026-11-28 00:00:00",
-    "updatedAt": "2026-11-28 00:00:00",
-    "cover": null,
-    "hidden": false,
     "category": "国际考试",
-    "tags": ["雅思", "IELTS"]
+    "tags": [
+      "IELTS"
+    ],
+    "recommended": false
+  },
+  {
+    "id": "qwerty-IELTS_tinglichangjing",
+    "enName": "IELTS_tinglichangjing",
+    "name": "雅思听力场景词汇",
+    "description": "雅思听力场景词汇",
+    "url": "QL_IELTS_tinglichangjing.json",
+    "length": 1170,
+    "language": "en",
+    "translateLanguage": "zh-CN",
+    "version": 2,
+    "type": "word",
+    "category": "国际考试",
+    "tags": [
+      "IELTS"
+    ],
+    "recommended": false
+  },
+  {
+    "id": "qwerty-IELTSVocabularyBible",
+    "enName": "IELTSVocabularyBible",
+    "name": "雅思词汇真经",
+    "description": "雅思词汇真经",
+    "url": "QL_IELTSVocabularyBible.json",
+    "length": 3630,
+    "language": "en",
+    "translateLanguage": "zh-CN",
+    "version": 2,
+    "type": "word",
+    "category": "国际考试",
+    "tags": [
+      "IELTS"
+    ],
+    "recommended": false
   },
   {
     "id": 1,
@@ -30,7 +60,7 @@
     "length": 2607,
     "language": "en",
     "translateLanguage": "zh_CN",
-    "version": 1,
+    "version": 2,
     "type": "word",
     "isDefault": false,
     "recommended": true,
@@ -40,6 +70,93 @@
     "cover": null,
     "hidden": false,
     "category": "中国考试",
-    "tags": ["大学英语"]
+    "tags": [
+      "大学英语"
+    ]
+  },
+  {
+    "id": "qwerty-cet6",
+    "enName": "cet6",
+    "name": "CET-6",
+    "description": "大学英语六级词库",
+    "url": "QL_CET6_T.json",
+    "length": 2345,
+    "language": "en",
+    "translateLanguage": "zh-CN",
+    "version": 2,
+    "type": "word",
+    "category": "中国考试",
+    "tags": [
+      "大学英语"
+    ],
+    "recommended": false
+  },
+  {
+    "id": "qwerty-kaoyan",
+    "enName": "kaoyan",
+    "name": "考研",
+    "description": "研究生英语入学考试词库",
+    "url": "QL_KaoYan_3_T.json",
+    "length": 3727,
+    "language": "en",
+    "translateLanguage": "zh-CN",
+    "version": 2,
+    "type": "word",
+    "category": "中国考试",
+    "tags": [
+      "考研"
+    ],
+    "recommended": false
+  },
+  {
+    "id": "qwerty-gmat",
+    "enName": "gmat",
+    "name": "GMAT",
+    "description": "GMAT 词库",
+    "url": "QL_GMAT_3_T.json",
+    "length": 3047,
+    "language": "en",
+    "translateLanguage": "zh-CN",
+    "version": 2,
+    "type": "word",
+    "category": "国际考试",
+    "tags": [
+      "GMAT"
+    ],
+    "recommended": false
+  },
+  {
+    "id": "qwerty-gre",
+    "enName": "gre",
+    "name": "GRE",
+    "description": "GRE 词库",
+    "url": "QL_GRE_3_T.json",
+    "length": 6514,
+    "language": "en",
+    "translateLanguage": "zh-CN",
+    "version": 2,
+    "type": "word",
+    "category": "国际考试",
+    "tags": [
+      "GRE"
+    ],
+    "recommended": false
+  },
+  {
+    "id": "qwerty-toefl",
+    "enName": "toefl",
+    "name": "TOEFL",
+    "description": "托福考试常见词",
+    "url": "QL_TOEFL_3_T.json",
+    "length": 4264,
+    "language": "en",
+    "translateLanguage": "zh-CN",
+    "version": 2,
+    "type": "word",
+    "category": "国际考试",
+    "tags": [
+      "TOEFL"
+    ],
+    "recommended": false
   }
 ]

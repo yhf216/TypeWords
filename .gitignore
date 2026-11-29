@@ -43,3 +43,5 @@ apps/TypeWordsMiniApp
 
 # Portable local deployment, browser profile, logs and test artifacts
 .local/
+__pycache__/
+*.py[cod]
