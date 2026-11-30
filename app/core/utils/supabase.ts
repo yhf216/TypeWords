@@ -1,5 +1,4 @@
-import { createClient } from '@supabase/supabase-js'
-import { Toast } from '@/base'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { useRuntimeStore } from '../stores'
 
 export const SUPABASE_CONFIG_KEY = 'supabase_config'
@@ -48,7 +47,8 @@ export function setConfig(partial: Partial<SupabaseConfig>): void {
 }
 
 export class Supabase {
-  static instance: ReturnType<typeof createClient> | null = null
+  static instance: SupabaseClient | null = null
+  static pending: Promise<SupabaseClient> | null = null
   static supabaseUrl = ''
   static supabaseKey = ''
   static errorCount = 0
@@ -64,43 +64,34 @@ export class Supabase {
   }
 
   static saveConfig(url: string, key: string): void {
+    if (this.supabaseUrl !== url || this.supabaseKey !== key) {
+      this.instance = null
+      this.pending = null
+    }
     setConfig({ url, key })
   }
 
   static removeConfig(): void {
+    this.instance = null
+    this.pending = null
     localStorage.removeItem(SUPABASE_CONFIG_KEY)
   }
 
   /** 拿到客户端；仅根据 url/key 建连，不依赖 status（供设置页保存配置时验表使用） */
-  static getInstance(): ReturnType<typeof createClient> {
-    if (!Supabase.instance) {
-      const c = getConfig()
-      if (c?.url && c?.key) {
-        this.supabaseUrl = c.url
-        this.supabaseKey = c.key
-        try {
-          Supabase.instance = createClient(this.supabaseUrl, this.supabaseKey)
-        } catch (e) {
-          Toast.error((e as Error).message)
-          Supabase.instance = {
-            from: () => ({
-              select: () => Promise.resolve({ data: [] }),
-              upsert: () => Promise.resolve({ data: [] }),
-              insert: () => Promise.resolve({ data: [] }),
-            }),
-          } as unknown as ReturnType<typeof createClient>
-        }
-      } else {
-        Supabase.instance = {
-          from: () => ({
-            select: () => Promise.resolve({ data: [] }),
-            upsert: () => Promise.resolve({ data: [] }),
-            insert: () => Promise.resolve({ data: [] }),
-          }),
-        } as unknown as ReturnType<typeof createClient>
-      }
+  static async getInstance(): Promise<SupabaseClient> {
+    if (this.instance) return this.instance
+    const config = getConfig()
+    if (!config?.url || !config?.key) throw new Error('尚未配置云同步')
+    if (!this.pending) {
+      this.pending = import('@supabase/supabase-js').then(({ createClient }) => {
+        this.instance = createClient(config.url, config.key)
+        return this.instance
+      }).catch(error => {
+        this.pending = null
+        throw error
+      })
     }
-    return Supabase.instance as ReturnType<typeof createClient>
+    return this.pending
   }
 
   static getConfig(): SupabaseConfig | null {
@@ -116,6 +107,7 @@ export class Supabase {
   }
 
   static setStatus(status: SupabaseStatus, statusMessage?: string): void {
+    if (!getConfig()) return
     if (status === 'error') {
       // debugger
       //如果是请求错误，则可重试3次再报错，因为会有很多误判

@@ -1,22 +1,27 @@
 TypeWords 本地部署与数据说明
-记录日期：2026-11-29
+记录日期：2026-11-30
+fork 仓库：https://github.com/yhf216/TypeWords
 部署目录：D:\Personal Documents\TypeWords
 上游仓库：https://github.com/zyronon/TypeWords
 上游基线版本：1bcc2a2（2026-10-17），本地修改通过 Git 提交保存。
 
 启动与停止
-1. 双击桌面的 TypeWords：自动在后台启动本地服务，等待服务就绪，再打开 Edge 应用窗口。
+1. 双击桌面的 TypeWords：打开轻量 Windows 桌面窗口，并行准备本地服务与 WebView2。标题栏随应用明暗主题变化。
 2. 固定访问地址：http://localhost:5567/words
-3. 重复双击会使用已运行的服务，不会反复启动服务器。
+3. 重复双击会激活已有窗口；后台服务也会复用，不重复创建。
 4. 桌面仅保留一个带 TypeWords 图标的启动快捷方式。关闭应用窗口后，后台服务继续运行。
    如需停止服务，双击项目目录中的 Stop-TypeWords.vbs。
    停止服务不会删除学习数据。再次打开 TypeWords 即可继续使用。
 5. 未设置开机自启；重启电脑后双击 TypeWords 即可。
 6. 项目目录内的 Launch-TypeWords.vbs 也能双击启动；Stop-TypeWords.vbs 可停止服务。
 7. 快捷方式依赖目前的目录位置，不要直接移动或删除该目录。
+8. 在日常浏览器打开时运行 .\Start-TypeWords.ps1 -Browser；该浏览器拥有独立学习数据。
+9. 标题栏支持拖动、双击最大化、最小化/还原/关闭，窗口边缘支持缩放，窗口大小和主题会记住。
 
 部署方式
 - 使用生产构建 .output/server/index.mjs，不需要每次启动重新编译。
+- 桌面入口为 .local\desktop\TypeWords.Desktop.exe，使用系统 .NET Framework 4.8 与已有 WebView2 运行时。
+  构建脚本 Build-TypeWordsDesktop.ps1 会校验固定版本 WebView2 SDK 的 SHA-256；不下载独立 Chromium。
 - 仅监听本机 IPv4 回环地址 127.0.0.1:5567，不向局域网开放服务。
 - 独立 Node.js v24.22.3 和 pnpm 10.34.9 安装在 .local 内，未替换系统 Node.js。
 - Node.js 压缩包经过官方 SHASUMS256.txt 的 SHA-256 校验。
@@ -33,20 +38,23 @@ TypeWords 本地部署与数据说明
 个人数据保存在哪里
 - 词书、收藏、错词、已掌握、学习与复习记录、设置、文章进度及自定义音频，主要保存于浏览器 IndexedDB。
 - 部分界面状态、引导标记、同步配置等保存于 localStorage。
-- 桌面入口固定使用独立 Edge 用户数据目录：
-  D:\Personal Documents\TypeWords\.local\browser-profile
-  IndexedDB 的实际文件在其 Default\IndexedDB 下，由 Edge 管理；默认数据库为 keyval-store。
+- 新桌面入口固定使用独立 WebView2 用户数据目录：
+  D:\Personal Documents\TypeWords\.local\desktop-profile
+  IndexedDB 的实际文件在其 EBWebView\Default\IndexedDB 下；默认数据库为 keyval-store。
+- 首次打开新桌面窗口时，会从旧的 .local\browser-profile\Default 迁移 IndexedDB 与 Local Storage。
+  请先关闭旧版 TypeWords 窗口，避免旧数据库被占用。旧目录保留，迁移不覆盖已有的新窗口学习库。
+  按本次要求不创建 ZIP 学习备份；正常的本地保存与原有版本快照仍然保留。
 - 这些数据不是源码目录中的普通 JSON 文件，也不在 Node.js 服务器内的数据库里。
 - 桌面入口与使用日常 Edge/Chrome 手动访问的页面属于不同浏览器配置，数据不会自动互通。
 - 网站数据还按来源隔离。localhost 和 127.0.0.1、不同端口、官网、不同浏览器配置均可形成独立数据。
   请持续使用桌面入口和固定地址，不要把另一份空白数据误认为原进度丢失。
-- 清除站点数据、删除 .local\browser-profile、使用无痕模式或重装时未备份，都可能导致数据丢失。
+- 清除站点数据、删除 .local\desktop-profile、使用无痕模式或重装时未备份，都可能导致数据丢失。
   单独复制源代码、重新构建或 git 更新不能备份学习记录。
 
 导出与恢复
 1. 应用中打开“设置”→“数据管理”→“导出数据（备份）”。
 2. 导出文件为 Type Words-User-Data-日期时间.zip。
-   文件保存到 Edge 设置的下载目录，或保存对话框中选择的位置。
+   文件保存到窗口的下载目录，或保存对话框中选择的位置。
    ZIP 含 data.json，以及有自定义音频时的 mp3 文件；覆盖设置、词书和学习/文章练习数据。
    该导出不等同于完整浏览器配置备份，例如 Supabase 连接配置需要在另一端重新填写。
 3. 把 ZIP 保存到自己的备份文件夹、网盘或另一设备。
@@ -70,10 +78,11 @@ TypeWords 本地部署与数据说明
 
 维护与排错
 - 后台日志：.local\logs\server.log、.local\logs\server-error.log。
+  窗口错误日志：.local\logs\desktop-error.log；最近一次启动计时：.local\logs\desktop-startup.json。
 - 5567 端口被其他程序占用时，启动器会提示；解决占用后重试，避免随意改端口而改变数据来源。
 - 修复或重新创建桌面快捷方式：PowerShell 中运行 .\Create-DesktopShortcuts.ps1。
 - 重新安装锁定依赖并构建：PowerShell 中运行 .\Rebuild-TypeWords.ps1（下载依赖需要联网）。
-  更新前先在应用中导出 ZIP。重建会停止当前本地服务，完成后重新双击桌面入口。
+  请先关闭桌面窗口。重建会停止当前本地服务并重新编译窗口，完成后重新双击桌面入口。
 - UTF-8：本说明及所有新增文本文件采用 UTF-8 编码；启动脚本使用 ASCII 字符，兼容 Windows PowerShell 5.1。
 
 已完成验证
@@ -82,8 +91,9 @@ TypeWords 本地部署与数据说明
 - 设置页 ZIP 下载成功，文件含版本 5 的 data.json 和词书/设置/练习数据。
 - 在隔离测试浏览器内验证了 ZIP 导入；导入后测试标记被备份内容覆盖，词书仍正常显示。
 - 重复启动复用相同服务进程；桌面启动与项目目录中的停止脚本均实测成功。
-- 最终正式服务监听 127.0.0.1:5567，桌面入口已打开独立 Edge 应用窗口。
-- 测试使用 .local\test-browser，正式入口使用 .local\browser-profile，两者数据独立。
+- 最终正式服务监听 127.0.0.1:5567，桌面入口使用独立 WebView2 应用窗口。
+- 浏览器测试使用 .local\perf-browser，桌面测试使用 .local\desktop-test-profile；均与正式数据隔离。
+- 启动与页面性能测试方法和结果见 docs\DESKTOP-PERFORMANCE.txt。
 
 核对依据
 README：docs\README.zh-CN.md

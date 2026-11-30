@@ -455,6 +455,7 @@ watch(
   val => {
     if (!val) return
     _nextTick(async () => {
+      if (!settingStore.first || localStorage.getItem('tour-guide') || isMobile()) return
       const Shepherd = await loadJsLib('Shepherd', LIB_JS_URL.SHEPHERD)
       const tour = new Shepherd.Tour(TourConfig)
       tour.on('cancel', () => {

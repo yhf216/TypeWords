@@ -81,6 +81,7 @@ watch(dict_list, val => {
   let cet4 = val.find(v => v.id === 1)
   if (!cet4) return
   _nextTick(async () => {
+    if (!settingStore.first || localStorage.getItem('tour-guide') || isMobile()) return
     const Shepherd = await loadJsLib('Shepherd', LIB_JS_URL.SHEPHERD)
     const tour = new Shepherd.Tour(TourConfig)
     tour.on('cancel', () => {

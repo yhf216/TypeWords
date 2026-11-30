@@ -1,0 +1,125 @@
+{
+  "date": "2026-11-30",
+  "launchBefore": [
+    {
+      "Kind": "warm",
+      "Trial": 1,
+      "Milliseconds": 2457
+    },
+    {
+      "Kind": "warm",
+      "Trial": 2,
+      "Milliseconds": 2429
+    },
+    {
+      "Kind": "warm",
+      "Trial": 3,
+      "Milliseconds": 2429
+    },
+    {
+      "Kind": "cold",
+      "Trial": 1,
+      "Milliseconds": 6648
+    },
+    {
+      "Kind": "cold",
+      "Trial": 2,
+      "Milliseconds": 6532
+    },
+    {
+      "Kind": "cold",
+      "Trial": 3,
+      "Milliseconds": 6579
+    }
+  ],
+  "launchAfter": [
+    {
+      "Kind": "warm",
+      "Trial": 1,
+      "Milliseconds": 193
+    },
+    {
+      "Kind": "warm",
+      "Trial": 2,
+      "Milliseconds": 200
+    },
+    {
+      "Kind": "warm",
+      "Trial": 3,
+      "Milliseconds": 187
+    },
+    {
+      "Kind": "cold",
+      "Trial": 1,
+      "Milliseconds": 697
+    },
+    {
+      "Kind": "cold",
+      "Trial": 2,
+      "Milliseconds": 699
+    },
+    {
+      "Kind": "cold",
+      "Trial": 3,
+      "Milliseconds": 694
+    }
+  ],
+  "pageBefore": [
+    {
+      "trial": 1,
+      "readyMs": 419.0999999977648,
+      "fcpMs": 420,
+      "longTaskMs": 0,
+      "maxLongTaskMs": 0,
+      "heapBytes": 6693295,
+      "scriptBytes": 1042971
+    },
+    {
+      "trial": 2,
+      "readyMs": 259.5,
+      "fcpMs": 264,
+      "longTaskMs": 0,
+      "maxLongTaskMs": 0,
+      "heapBytes": 10172467,
+      "scriptBytes": 1042971
+    },
+    {
+      "trial": 3,
+      "readyMs": 191.39999999850988,
+      "fcpMs": 192,
+      "longTaskMs": 0,
+      "maxLongTaskMs": 0,
+      "heapBytes": 13960731,
+      "scriptBytes": 1042971
+    }
+  ],
+  "pageAfter": [
+    {
+      "trial": 1,
+      "readyMs": 232.60000000149012,
+      "fcpMs": 252,
+      "longTaskMs": 0,
+      "maxLongTaskMs": 0,
+      "heapBytes": 5926563,
+      "scriptBytes": 655817
+    },
+    {
+      "trial": 2,
+      "readyMs": 214.60000000149012,
+      "fcpMs": 240,
+      "longTaskMs": 0,
+      "maxLongTaskMs": 0,
+      "heapBytes": 5912747,
+      "scriptBytes": 655817
+    },
+    {
+      "trial": 3,
+      "readyMs": 214.5,
+      "fcpMs": 232,
+      "longTaskMs": 0,
+      "maxLongTaskMs": 0,
+      "heapBytes": 5896571,
+      "scriptBytes": 655817
+    }
+  ]
+}

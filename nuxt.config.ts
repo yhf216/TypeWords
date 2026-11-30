@@ -49,7 +49,18 @@ const appBaseURL = normalizeBaseURL(process.env.NUXT_APP_BASE_URL || '/')
 
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
-  devtools: { enabled: true },
+  devtools: { enabled: process.env.NODE_ENV !== 'production' },
+  hooks: {
+    'build:manifest'(manifest) {
+      // This optional dynamic entry otherwise receives an eager SSR modulepreload hint.
+      for (const [id, entry] of Object.entries(manifest)) {
+        if (id.includes('@supabase/supabase-js')) {
+          entry.preload = false
+          entry.prefetch = false
+        }
+      }
+    },
+  },
   app: {
     baseURL: appBaseURL,
     // keepalive: true,
@@ -59,6 +70,8 @@ export default defineNuxtConfig({
         lang: 'zh-CN',
       },
       link: [{ rel: 'icon', type: 'image/x-icon', href: '/favicon.ico' }],
+      meta: [{ name: 'theme-color', content: '#e6e8eb' }],
+      script: [{ innerHTML: "try{var t=localStorage.getItem('typewords-theme');if(!t)t=matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light';document.documentElement.classList.add(t);document.documentElement.style.colorScheme=t}catch(e){}" }],
     },
   },
   // ssr: false,

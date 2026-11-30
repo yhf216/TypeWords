@@ -31,7 +31,6 @@ import SettingItem from '@/components/setting/SettingItem.vue'
 import { Supabase } from '@/core/utils/supabase.ts'
 import BackupGateDialog from '@/components/dialog/BackupGateDialog.vue'
 
-import { createClient } from '@supabase/supabase-js'
 import { useRoute } from 'vue-router'
 import type { BackupData, Snapshot } from '@/core'
 
@@ -486,6 +485,7 @@ async function doSaveSbConfig() {
   if (configLoading) return
   showBackupGate = false
   configLoading = true
+  const { createClient } = await import('@supabase/supabase-js')
   tempSbInstance = createClient(sbForm?.url, sbForm?.key)
   try {
     // 检测 typewords_data 表是否存在

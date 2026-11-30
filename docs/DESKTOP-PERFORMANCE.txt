@@ -1,0 +1,61 @@
+桌面入口与性能验证（2026-11-30）
+
+测试范围
+同一台 Windows 电脑，生产构建，固定地址 http://localhost:5567/words。
+每项 3 次；取中位数。“冷启动”指本地服务未运行，未清空 Windows 文件缓存。
+学习数据均使用隔离测试配置；未导出或上传个人学习备份。
+原始数值见同目录 performance-results.json；小样本耗时会随系统负载变化。
+
+启动器准备服务的时间（不含浏览器或 WebView2 页面渲染）
+旧版：Start-TypeWords.ps1 -NoBrowser，独立 PowerShell 进程。
+新版：桌面快捷方式的原生 exe --ensure-server，独立进程。
+服务已运行：2429 ms → 193 ms，约减少 92%。
+服务未运行：6579 ms → 697 ms，约减少 89%。
+新版窗口与后台服务并行初始化。一次隔离桌面启动，从窗口构造开始，
+77 ms 触发 Shown、630 ms 服务和 WebView2 就绪、762 ms 应用 mounted；
+这个单次计时不包含 CLR/进程创建时间，也不代表全部词书数据已读取。
+
+首页加载
+独立 Edge headless，1440×1000，清空该测试来源数据并禁用 HTTP 缓存。
+预先标记引导已完成；页面包含 CET-4 推荐卡与“今日任务”时记为就绪，继续观察资源 2.2 秒。
+首轮 JavaScript：1,042,971 → 655,817 字节，约减少 37%。
+该数值是脚本响应体字节合计，不是压缩包或磁盘占用；所有 3 次结果一致。
+页面就绪中位数：259.5 → 214.6 ms；首次内容绘制：264 → 240 ms。
+两组都没有记录到超过 50 ms 的长任务；不能据此推断所有学习场景都没有卡顿。
+优化包括：云同步 SDK 延迟导入并取消自动预加载；已完成引导时不下载引导库；
+侧栏路由改为交互时预取；并行读取设置与词书状态；本地保存跳过不需要的远端元信息读取；
+移除频繁保存时的大对象 console.log；生产环境关闭 Nuxt devtools。
+
+桌面实现
+复用 Windows .NET Framework 4.8、Edge WebView2 Runtime；不引入 Electron 或独立浏览器。
+主程序源码：desktop/TypeWords.Desktop.cs；构建：Build-TypeWordsDesktop.ps1。
+WebView2 SDK 固定版本和 SHA-256 见 desktop/webview2.json；生成物在 .local/desktop 中，不纳入 Git。
+自绘标题栏、明暗主题联动、原有图标、DPI 缩放、拖动、调整尺寸、最小化、最大化、还原和关闭。
+单实例按配置目录互斥；重复打开激活已有窗口。外部词典链接交给默认浏览器。
+首次使用复制旧专用 Edge 的 IndexedDB 与 Local Storage；先暂存两者再启用数据库。
+旧窗口占用数据库时迁移失败会显示提示，旧目录保留，已有新配置不会被覆盖。
+桌面仅保留一个 TypeWords.lnk，直接指向原生 exe。
+
+验证结果
+- Node 原有 10 项词典/语音测试通过；Nuxt 生产构建、C# 桌面编译通过。
+- 已实际触发最小化、最大化、还原与重复启动激活，检查明暗标题栏颜色。
+- 独立浏览器样本中的 UTF-8 localStorage 与 IndexedDB 值迁移后均可读取。
+- Edge 与 WebView2 两个隔离配置均验证：IELTS 3575 词、学习界面、释义与本地例句、原著阅读。
+- 禁用浏览器 speechSynthesis 并屏蔽 Youdao 后，两者都实际解码播放 Windows 本地例句 WAV。
+- 学习词书选择在重载后保留；右上角小程序组件及首页的小程序推广块均已移除。
+- 语音回归测试没有检测到应用异常。
+
+复测
+启动服务：.\Start-TypeWords.ps1 -NoBrowser
+测试：在本地 Node 24 的 PATH 下运行 pnpm test。
+启动计时：.\scripts\benchmark-launch.ps1（会重启本项目服务，请先关闭学习窗口）。
+页面计时：在单独可丢弃浏览器配置中开启本机 CDP 9227 后，运行：
+node scripts/benchmark-page.mjs http://localhost:5567/words .local/page-performance.json 9227 --test-profile
+此命令会清空该测试浏览器的 localhost:5567 站点数据，禁止指向个人学习配置。
+桌面调试：TypeWords.Desktop.exe --profile "项目绝对路径\.local\desktop-test-profile" --no-migrate --debug-port 9228
+日常入口不启用调试端口。完整数据说明见 LOCAL-DEPLOYMENT.txt。
+
+官方参考
+https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/user-data-folder
+https://learn.microsoft.com/en-us/dotnet/desktop/winforms/high-dpi-support-in-windows-forms
+https://learn.microsoft.com/en-us/dotnet/framework/configure-apps/file-schema/runtime/appcontextswitchoverrides-element

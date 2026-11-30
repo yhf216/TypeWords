@@ -83,10 +83,10 @@ function getPersistKey(type: SyncDataType): string {
   return type === SyncDataType.dict ? SAVE_DICT_KEY.key : SAVE_SETTING_KEY.key
 }
 
-function getSyncClient(client?: SupabaseClient | null): SupabaseClient | null {
+async function getSyncClient(client?: SupabaseClient | null): Promise<SupabaseClient | null> {
   if (client) return client
   if (!Supabase.check()) return null
-  return Supabase.getInstance() as SupabaseClient
+  return await Supabase.getInstance()
 }
 
 async function getLocalPersistMeta(type: SyncDataType): Promise<LocalPersistMeta | null> {
@@ -143,7 +143,7 @@ function applyDictData(store: ReturnType<typeof useBaseStore>, data: unknown) {
 }
 
 async function fetchServerMeta(types: SyncDataType[], client?: SupabaseClient | null): Promise<RemoteMetaRow[] | null> {
-  const sb = getSyncClient(client)
+  const sb = await getSyncClient(client)
   if (!sb) return null
   try {
     const { data, error } = await sb.from('typewords_data').select('type, updated_at, data_version').in('type', types)
@@ -164,7 +164,7 @@ async function fetchServerDatas(
   types: SyncDataType[],
   client?: SupabaseClient | null
 ): Promise<RemoteDataRow[] | null> {
-  const sb = getSyncClient(client)
+  const sb = await getSyncClient(client)
   if (!sb) return []
   console.log('Fetching server data list', types)
   try {
@@ -210,7 +210,7 @@ async function compareResultByType(
 }
 
 async function upsertServerDatas(rows: RemoteDataRow[], client?: SupabaseClient | null): Promise<boolean> {
-  const sb = getSyncClient(client)
+  const sb = await getSyncClient(client)
   if (!sb) return false
   try {
     console.log(
@@ -421,14 +421,14 @@ export function useDataSyncPersistence() {
   async function saveLocalAndSync(type: SyncDataType, data: unknown, options?: SaveLocalAndSyncOptions) {
     try {
       //先取出本地数据的meta值，以用后续与云端数据比较
-      const localMeta = await getLocalPersistMeta(type)
+      const remoteEnabled = options?.canSyncRemote !== false && (!!options?.client || Supabase.check())
+      const localMeta = remoteEnabled ? await getLocalPersistMeta(type) : null
       // console.log('saveLocalAndSync-localMeta', localMeta)
       //先保存，再同步
       const updated_at = new Date().toISOString()
       await persistLocalState(type, data, updated_at)
 
-      const canSyncRemote = options?.canSyncRemote !== false
-      if (!canSyncRemote) return
+      if (!remoteEnabled) return
       const remoteMetas = await fetchServerMeta([type], options?.client)
       if (!remoteMetas) return
       const remoteMetaMap = new Map(remoteMetas.map(item => [item.type, item]))
@@ -466,7 +466,7 @@ export function useDataSyncPersistence() {
   async function forcePushLocalDataToRemote(data: BackupData['val'], client?: SupabaseClient | null): Promise<boolean> {
     let syncResult = true
     const updated_at = new Date().toISOString()
-    const sb = getSyncClient(client)
+    const sb = await getSyncClient(client)
     if (sb) {
       const rows: Array<{ type: SyncDataType; data: unknown; data_version: number; updated_at: string }> = [
         { type: SyncDataType.dict, data: data.dict.val, data_version: SAVE_DICT_KEY.version, updated_at },
@@ -509,7 +509,7 @@ export function useDataSyncPersistence() {
   }
 
   async function pullAllRemoteToLocal(client?: SupabaseClient | null): Promise<boolean> {
-    const sb = getSyncClient(client)
+    const sb = await getSyncClient(client)
     if (!sb) return false
     try {
       const { data, error } = await (sb as any)
