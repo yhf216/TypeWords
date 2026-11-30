@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onMounted, onUnmounted, provide, ref, watch } from 'vue'
+import { nextTick, onMounted, onBeforeUnmount, onUnmounted, provide, ref, watch } from 'vue'
 import Statistics from '@/components/word/Statistics.vue'
 import { emitter, EventKey, useEvents } from '@/core/utils/eventBus.ts'
 import { useSettingStore } from '@/core/stores/setting.ts'
@@ -8,7 +8,7 @@ import type { Dict, TaskWords, Word } from '@/core/types/types.ts'
 import { useStartKeyboardEventListener } from '@/core/hooks/event.ts'
 import useTheme from '@/core/hooks/theme.ts'
 import { _getDictDataByUrl, resourceWrap, shuffle, throttle } from '@/core/utils'
-import { useRoute, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import Footer from '@/components/word/Footer.vue'
 import Panel from '@/components/Panel.vue'
 import { BaseIcon, Dialog, Toast, ToastComponent } from '@/base'
@@ -39,6 +39,7 @@ import { createStudyTask } from '@/core/composables/practice-words/study-task.ts
 import PrevAndNextWord from '@/components/word/PrevAndNextWord.vue'
 import type { PracticeNotifier } from '@/core/composables/practice-words/practice-flow-types.ts'
 import { usePracticeWordSession } from '@/core/composables/practice-words/usePracticeWordSession.ts'
+import { matchesTypingCheckpoint } from '@/core/composables/practice-words/typing-checkpoint'
 
 const settingStore = useSettingStore()
 const runtimeStore = useRuntimeStore()
@@ -50,6 +51,7 @@ const statStore = usePracticeStore()
 const dataSync = useDataSyncPersistence()
 const wordPersistence = usePracticeWordPersistence()
 const onboardingHostRef = ref<InstanceType<typeof PracticeOnboardingHost>>()
+const typeWordRef = ref<InstanceType<typeof TypeWord>>()
 const notifyPractice: PracticeNotifier = (level, message) => {
   Toast[level](message)
 }
@@ -235,15 +237,39 @@ onMounted(async () => {
   }
   document.removeEventListener('visibilitychange', onvisibilitychange)
   document.addEventListener('visibilitychange', onvisibilitychange)
+  window.addEventListener('pagehide', flushPracticeOnExit)
+  window.addEventListener('typewords:flush', flushPracticeOnExit)
 })
+
+function flushPracticeOnExit(event?: Event) {
+  cancelScheduledPracticeSave()
+  // The synchronous journal is written before the first await, including pagehide.
+  if (!showRemoteReloadDialog) {
+    const flush = (async () => {
+      if (settling) await new Promise<void>(resolve => {
+        const stop = watch(() => settling, value => { if (!value) { stop(); resolve() } })
+      })
+      await savePracticeDataIns()
+    })()
+    ;(event as CustomEvent | undefined)?.detail?.waitUntil?.(flush)
+  }
+}
+
+onBeforeRouteLeave(async () => {
+  cancelScheduledPracticeSave()
+  if (!showRemoteReloadDialog) await savePracticeDataIns()
+})
+
+onBeforeUnmount(flushPracticeOnExit)
 
 onUnmounted(() => {
   document.removeEventListener('visibilitychange', onvisibilitychange)
+  window.removeEventListener('pagehide', flushPracticeOnExit)
+  window.removeEventListener('typewords:flush', flushPracticeOnExit)
   clearVisibilityResumeTimer()
   cancelScheduledPracticeSave()
   stopTimer()
   watchRefList.map(v => v?.stop())
-  if (!showRemoteReloadDialog) void savePracticeDataIns()
 })
 
 let allWords: Word[] = []
@@ -281,6 +307,7 @@ async function initData(initVal?: TaskWords, init: boolean = false) {
   //只有初始化时，才读取缓存（本地 + 可选 Supabase）
   if (init) {
     let d = runtimeStore.routeData
+    runtimeStore.routeData = null
     if (!d) {
       try {
         d = await wordPersistence.load()
@@ -322,6 +349,9 @@ async function initData(initVal?: TaskWords, init: boolean = false) {
   knownCacheUpdatedAt = Math.max(knownCacheUpdatedAt, Date.now())
   isIniting.value = false
   settling = isComplete = false
+  await nextTick()
+  // Drain a recovered synchronous checkpoint once the typing component has restored it.
+  savePracticeData()
 }
 
 /**
@@ -343,6 +373,7 @@ async function complete() {
     console.log('全完学完了')
     statStore.wrong = data.allWrongWords.length
     isComplete = true
+    cancelScheduledPracticeSave()
     settling = true
     runtimeStore.globalLoading = true
     stopTimer()
@@ -386,51 +417,48 @@ async function complete() {
   }
 }
 
-async function savePracticeDataIns() {
-  // cursor 在初始位置且 index=0 且还是跟写 → 尚未开始练习
-  if (
-    data.index === 0 &&
-    activeCursor.value.nodeIndex === 0 &&
-    activeCursor.value.stepIndex === 0 &&
-    !activeCursor.value.inWrongWordClear &&
-    activeCursor.value.loop === null
-  ) {
-    return
+function capturePracticeSave() {
+  if (isComplete || isIniting.value || !data.words.length || showRemoteReloadDialog) return null
+  // 若计时未暂停，将最后一条片段的 end 更新为当前时刻，确保保存内容最新
+  if (!statStore.timerPaused && statStore.segments.length > 0) {
+    statStore.segments[statStore.segments.length - 1][1] = Date.now()
   }
-  if (isComplete) return
-  if (practiceSaveInProgress) return await practiceSaveInProgress
-  if (runtimeStore.globalLoading) return
+  session.reconcilePracticeTimer()
+  const checkpoint = typeWordRef.value?.getCheckpoint() ?? data.typingCheckpoint
+  return wordPersistence.stage({
+    taskWords,
+    practiceData: {
+      ...data,
+      typingCheckpoint: matchesTypingCheckpoint(checkpoint, word.word, currentPhaseKey.value) ? checkpoint : undefined,
+    },
+    statStoreData: statStore.$state,
+    sessionSnapshot: {
+      ...nav.buildSessionSnapshot(),
+    },
+  })
+}
 
-  const saveTask = (async () => {
-    runtimeStore.globalLoading = true
-    try {
-      // 若计时未暂停，将最后一条片段的 end 更新为当前时刻，确保保存内容最新
-      if (!statStore.timerPaused && statStore.segments.length > 0) {
-        statStore.segments[statStore.segments.length - 1][1] = Date.now()
-      }
-      session.reconcilePracticeTimer()
-      await wordPersistence.save({
-        taskWords,
-        practiceData: data,
-        statStoreData: statStore.$state,
-        sessionSnapshot: {
-          ...nav.buildSessionSnapshot(),
-        },
-      })
-      knownCacheUpdatedAt = Math.max(knownCacheUpdatedAt, Date.now())
-    } catch (error) {
-      console.error('[practice] 保存练习缓存失败', error)
-      Toast.error('练习进度保存失败，请稍后重试')
-    } finally {
-      runtimeStore.globalLoading = false
-    }
-  })()
-
+async function persistPracticeSave(checkpoint: NonNullable<ReturnType<typeof capturePracticeSave>>) {
+  const saveTask = wordPersistence.saveStaged(checkpoint)
   practiceSaveInProgress = saveTask
   try {
     await saveTask
+    knownCacheUpdatedAt = Math.max(knownCacheUpdatedAt, Date.parse(checkpoint.payload.updated_at))
+  } catch (error) {
+    console.error('[practice] 保存练习缓存失败', error)
+    Toast.error('练习进度保存失败，请稍后重试')
   } finally {
     if (practiceSaveInProgress === saveTask) practiceSaveInProgress = null
+  }
+}
+
+async function savePracticeDataIns() {
+  try {
+    const checkpoint = capturePracticeSave()
+    if (checkpoint) await persistPracticeSave(checkpoint)
+  } catch (error) {
+    console.error('[practice] 创建练习检查点失败', error)
+    Toast.error('练习进度保存失败，请检查本地存储空间')
   }
 }
 
@@ -441,9 +469,12 @@ function cancelScheduledPracticeSave() {
 
 function savePracticeData() {
   cancelScheduledPracticeSave()
+  let checkpoint: ReturnType<typeof capturePracticeSave>
+  try { checkpoint = capturePracticeSave() } catch { void savePracticeDataIns(); return }
+  if (!checkpoint) return
   pendingPracticeSaveTimer = setTimeout(() => {
     pendingPracticeSaveTimer = null
-    void savePracticeDataIns()
+    void persistPracticeSave(checkpoint!)
   }, 500)
 }
 
@@ -488,9 +519,11 @@ function randomWrite() {
 }
 
 watch(isIniting, n => {
+  watchRefList.forEach(v => v?.stop())
+  watchRefList = []
   if (!n) {
     watchRefList = [
-      watch(() => data.index, savePracticeData),
+      watch([() => data.index, () => activeCursor.value], savePracticeData, { deep: true, flush: 'post' }),
       // 监听 statStore.spend，每过10秒自动保存数据
       watch(
         () => statStore.spend,
@@ -568,10 +601,13 @@ useEvents([
             @openNotice="onboardingHostRef?.openConflictNotice2"
           />
           <TypeWord
+            ref="typeWordRef"
             :word="word"
             :question="data.question"
             :practiceType="currentPracticeType"
             :phaseKey="currentPhaseKey"
+            :checkpoint="data.typingCheckpoint"
+            @checkpoint="savePracticeData"
             @complete="nav.next"
             @wrong="session.onTypeWrong"
             @mastered="session.onWordMastered"

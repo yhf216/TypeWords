@@ -94,10 +94,11 @@ function onClick(e: PointerEvent) {
 watch(
   () => props.modelValue,
   newValue => {
-    if (newValue) window.addEventListener('click', onClick)
-    else window.removeEventListener('click', onClick)
-
     selectValue.value = newValue
+    if (props.options) {
+      selectedOption.value = props.options.find(opt => opt.value === newValue) ?? null
+      return
+    }
     if (slots.default) {
       let slot = slots.default()
       let list = []
@@ -106,7 +107,7 @@ watch(
       } else {
         list = slot
       }
-      const option = list.find(opt => opt.props.value === newValue)
+      const option = list.find(opt => opt.props?.value === newValue)
       if (option) {
         selectedOption.value = option.props
       }
@@ -125,7 +126,7 @@ watch(
 watch(
   () => props.options,
   newOptions => {
-    if (newOptions && props.modelValue) {
+    if (newOptions) {
       const option = newOptions.find(opt => opt.value === props.modelValue)
       if (option) {
         selectedOption.value = option
@@ -134,6 +135,11 @@ watch(
   },
   { immediate: true }
 )
+
+watch(isOpen, open => {
+  if (open) window.addEventListener('click', onClick)
+  else window.removeEventListener('click', onClick)
+})
 
 const onScrollOrResize = () => {
   if (isOpen.value) updateDropdownPosition()
@@ -145,6 +151,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  window.removeEventListener('click', onClick)
   window.removeEventListener('scroll', onScrollOrResize, true)
   window.removeEventListener('resize', onScrollOrResize)
 })

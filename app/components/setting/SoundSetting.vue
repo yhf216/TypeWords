@@ -7,6 +7,8 @@ import { useSettingStore } from '@/core/stores/setting.ts'
 import { ENV, SoundFileOptions } from '@/core/config/env.ts'
 import { getBrowserKey, getAudioFileUrl, usePlayAudio, useTTsPlayAudio } from '@/core/hooks/sound.ts'
 import { getSpeechVoices } from '@/core/utils/speech'
+import { combineTtsVoices } from '@/core/utils/tts-voices'
+import { withAppBaseURL } from '@/core/utils/base-url'
 import {
   useSoundMasterSettings,
   SOUND_VOLUME_ITEMS,
@@ -31,18 +33,19 @@ const showVolumeSubsInMaster = computed(() => volumeExpanded.value)
 const showSpeedSubsInMaster = computed(() => speedExpanded.value)
 
 // ---- TTS 声色 ----
-const ttsVoiceList = ref<SpeechSynthesisVoice[]>([])
-const ttsSelectKey = ref(0)
+const browserVoices = ref<SpeechSynthesisVoice[]>([])
+const windowsVoices = ref<{ name: string; lang: string }[]>([])
+const ttsVoiceList = computed(() => combineTtsVoices(browserVoices.value, windowsVoices.value))
 
 let removeVoiceListener: (() => void) | undefined
 onMounted(() => {
+  void fetch(withAppBaseURL('/api/local-voices'), { signal: AbortSignal.timeout(16000) })
+    .then(response => response.ok ? response.json() : null)
+    .then(result => { windowsVoices.value = result?.voices ?? [] })
+    .catch(() => {})
   if (typeof speechSynthesis === 'undefined') return
   const load = () => {
-    ttsVoiceList.value = speechSynthesis
-      .getVoices()
-      .filter(v => v.lang.startsWith('en'))
-      .sort((a, b) => Number(b.localService) - Number(a.localService))
-    ttsSelectKey.value++
+    browserVoices.value = speechSynthesis.getVoices()
   }
   load()
   speechSynthesis.addEventListener('voiceschanged', load)
@@ -134,23 +137,24 @@ function previewTtsVoice(voiceName: string) {
     </SettingItem>
     <SettingItem :title="$t('tts_voice_setting_title')" :desc="$t('tts_voice_setting_desc')">
       <Select
-        :key="ttsSelectKey"
         v-model="currentTtsVoice"
+        :options="[{ value: '', label: '自动选择' }, ...ttsVoiceList.map(v => ({ value: v.value, label: v.name }))]"
         :placeholder="ttsVoiceList.length ? $t('tts_select_placeholder') : $t('tts_no_voice_available')"
-        class="w-80!"
+        class="w-80! tts-voice-select"
       >
-        <Option v-for="voice in ttsVoiceList" :key="voice.name" :label="voice.name" :value="voice.name">
+        <Option label="自动选择" value="" />
+        <Option v-for="voice in ttsVoiceList" :key="voice.value" :label="voice.name" :value="voice.value">
           <div class="flex justify-between items-center w-full">
             <span class="truncate">{{
               voice.name + `（${voice.localService ? $t('tts_local_voice') : $t('tts_network_voice')}）`
             }}</span>
-            <VolumeIcon :time="100" @click="previewTtsVoice(voice.name)" />
+            <VolumeIcon :time="100" @click.stop="previewTtsVoice(voice.value)" />
           </div>
         </Option>
       </Select>
     </SettingItem>
     <div>{{ $t('tts_voice_preview_sentence') }}{{ exampleText }}</div>
-    <div v-if="!currentTtsVoice" class="text-sm text-orange-500 mt-1 mb-2">
+    <div v-if="!ttsVoiceList.length" class="text-sm text-orange-500 mt-1 mb-2">
       {{ $t('tts_no_voice_warning') }}
     </div>
 

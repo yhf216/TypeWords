@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue'
 import { WordPlayTrigger, WordPracticeType } from '../../types/enum.ts'
 import type { Word } from '../../types/types.ts'
+import type { PracticeTypingCheckpoint } from './typing-checkpoint.ts'
 import { normalizeWord } from '../../utils/index.ts'
 import {
   getPracticeInputCharacterStates,
@@ -309,6 +310,28 @@ export function usePracticeWordTyping(options: PracticeWordTypingOptions) {
     }
   }
 
+  function getCheckpoint(phaseKey: string): PracticeTypingCheckpoint {
+    return {
+      word: options.getWord().word, phaseKey, input: input.value,
+      repeatCount: wordRepeatCount.value, wholeInputAttempt: wholeInputAttempt.value,
+      showWordResult: options.getShowWordResult(),
+    }
+  }
+
+  function restoreCheckpoint(checkpoint: PracticeTypingCheckpoint) {
+    clearDeferredTimers()
+    input.value = checkpoint.input
+    wrong.value = ''
+    wordRepeatCount.value = checkpoint.repeatCount
+    wholeInputAttempt.value = checkpoint.wholeInputAttempt
+    options.setShowWordResult(checkpoint.showWordResult)
+    inputLock.value = isWordCorrect.value || (options.getPracticeType() === WordPracticeType.Dictation && checkpoint.showWordResult)
+    wordCompletedTime.value = 0
+    // Resume an interrupted automatic advance/repetition without replaying success effects.
+    if (isWordCorrect.value && options.getSettings().autoNextWord &&
+      [WordPracticeType.FollowWrite, WordPracticeType.Spell].includes(options.getPracticeType())) completeTypeWord(true)
+  }
+
   return {
     input,
     wrong,
@@ -317,6 +340,9 @@ export function usePracticeWordTyping(options: PracticeWordTypingOptions) {
     wordCompletedTime,
     inputCharacterStates,
     isWordCorrect,
+    wordRepeatCount,
+    getCheckpoint,
+    restoreCheckpoint,
     typeCharacter,
     confirm,
     backspace,

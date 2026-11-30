@@ -147,6 +147,16 @@ namespace TypeWords.Desktop {
     public bool Maximized;
   }
 
+  internal sealed class CaptionButton : Button {
+    protected override bool ShowFocusCues { get { return false; } }
+    protected override void OnPaint(PaintEventArgs e) {
+      Color background = ClientRectangle.Contains(PointToClient(Cursor.Position)) && Enabled ? FlatAppearance.MouseOverBackColor : BackColor;
+      e.Graphics.Clear(background);
+      TextRenderer.DrawText(e.Graphics, Text, Font, ClientRectangle, ForeColor,
+        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+    }
+  }
+
   internal sealed class MainWindow : Form {
     private readonly Stopwatch clock = Stopwatch.StartNew();
     private readonly WebView2 browser = new WebView2();
@@ -162,6 +172,8 @@ namespace TypeWords.Desktop {
     private Rectangle normalBounds;
     private long shownMs, serverMs, webviewMs;
     private bool ready;
+    private bool closingRequested, closePermitted;
+    private TaskCompletionSource<bool> flushFinished;
 
     internal MainWindow() {
       state = LoadState();
@@ -211,7 +223,7 @@ namespace TypeWords.Desktop {
       try { return Program.Json.Deserialize<WindowStateData>(File.ReadAllText(stateFile)); } catch { return new WindowStateData(); }
     }
     private Button MakeButton(string glyph, string accessibleName, EventHandler click) {
-      var button = new Button { Text = glyph, AccessibleName = accessibleName, Font = new Font("Segoe MDL2 Assets", 10), FlatStyle = FlatStyle.Flat, Size = new Size(46, 40), Margin = Padding.Empty, TabStop = false };
+      var button = new CaptionButton { Text = glyph, AccessibleName = accessibleName, Font = new Font("Segoe MDL2 Assets", 10), FlatStyle = FlatStyle.Flat, Size = new Size(46, 40), Margin = Padding.Empty, TabStop = false };
       button.FlatAppearance.BorderSize = 0;
       button.Click += click;
       buttons.Add(button);
@@ -240,9 +252,10 @@ namespace TypeWords.Desktop {
         button.FlatAppearance.MouseOverBackColor = button.AccessibleName == "关闭" ? Color.FromArgb(224, 57, 61) : ColorTranslator.FromHtml(dark ? "#35373a" : "#e3e5e8");
       }
       if (IsHandleCreated) {
-        int corners = 2, useDark = dark ? 1 : 0;
+        int corners = 2, useDark = dark ? 1 : 0, noBorder = unchecked((int)0xfffffffe);
         Native.DwmSetWindowAttribute(Handle, 33, ref corners, 4);
         Native.DwmSetWindowAttribute(Handle, 20, ref useDark, 4);
+        Native.DwmSetWindowAttribute(Handle, 34, ref noBorder, 4);
       }
     }
     private void MigrateLegacyStorage() {
@@ -312,6 +325,7 @@ namespace TypeWords.Desktop {
         var message = Program.Json.Deserialize<Dictionary<string, object>>(args.WebMessageAsJson);
         string type = Convert.ToString(message["type"]);
         if (type == "theme") ApplyTheme(Convert.ToBoolean(message["dark"]));
+        if (type == "flush-complete" && flushFinished != null) flushFinished.TrySetResult(true);
         if (type == "ready" && !ready) {
           ready = true;
           loading.Visible = false;
@@ -324,6 +338,28 @@ namespace TypeWords.Desktop {
     private static void OpenExternal(string address) {
       Uri uri;
       if (Uri.TryCreate(address, UriKind.Absolute, out uri) && (uri.Scheme == "https" || uri.Scheme == "http")) Process.Start(new ProcessStartInfo(address) { UseShellExecute = true });
+    }
+    protected override void OnHandleCreated(EventArgs e) {
+      base.OnHandleCreated(e);
+      if (state != null) ApplyTheme(state.Dark);
+    }
+    protected override async void OnFormClosing(FormClosingEventArgs e) {
+      if (closePermitted || e.CloseReason == CloseReason.WindowsShutDown) { base.OnFormClosing(e); return; }
+      e.Cancel = true;
+      base.OnFormClosing(e);
+      if (closingRequested) return;
+      closingRequested = true;
+      try {
+        if (browser.CoreWebView2 != null) {
+          flushFinished = new TaskCompletionSource<bool>();
+          var script = browser.CoreWebView2.ExecuteScriptAsync("(()=>{const tasks=[];window.dispatchEvent(new CustomEvent('typewords:flush',{detail:{waitUntil:p=>tasks.push(p)}}));Promise.allSettled(tasks).then(()=>chrome.webview.postMessage({type:'flush-complete'}));})()");
+          var flushed = Task.WhenAll(script, flushFinished.Task);
+          var timeout = Task.Delay(1500);
+          if (await Task.WhenAny(flushed, timeout) == flushed) await flushed;
+        }
+      } catch {}
+      closePermitted = true;
+      Close();
     }
     protected override void OnFormClosed(FormClosedEventArgs e) {
       Rectangle bounds = WindowState == FormWindowState.Normal ? Bounds : WindowState == FormWindowState.Maximized ? normalBounds : RestoreBounds;
@@ -338,6 +374,14 @@ namespace TypeWords.Desktop {
       get { var value = base.CreateParams; value.Style |= 0x00040000 | 0x00020000 | 0x00010000 | 0x00080000; return value; }
     }
     protected override void WndProc(ref Message message) {
+      // Preserve activation semantics, but let our themed client titlebar own painting.
+      if (message.Msg == 0x86 && WindowState != FormWindowState.Minimized) {
+        message.LParam = new IntPtr(-1);
+        base.WndProc(ref message);
+        Invalidate(true);
+        return;
+      }
+      if (message.Msg == 0x85) { message.Result = IntPtr.Zero; return; }
       if (message.Msg == 0x112) {
         int command = message.WParam.ToInt32() & 0xfff0;
         if (command == 0xf030 || command == 0xf120 && WindowState == FormWindowState.Maximized) {

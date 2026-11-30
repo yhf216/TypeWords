@@ -1,0 +1,30 @@
+窗口、TTS 与学习进度修复（2026-11-30）
+
+窗口失焦
+自绘标题栏同时处理非客户区激活与绘制消息，避免 Windows 在失焦时覆盖主题边框。
+标题栏按钮独立绘制，消除系统默认焦点框。保留拖动、缩放、最小化和最大化操作。
+
+TTS 音色
+WebView2 的浏览器语音列表在本机为空；设置页现在同时读取 Windows 已安装的英文语音。
+保留自动选择和浏览器音色，Windows 音色以独立 ID 保存，试听与实际播放使用同一选项。
+本地 WAV 缓存按文本、音色、语言区分；不把其他音色生成的缓存误作当前选择。
+本机已实际检测并试听 Microsoft Zira Desktop。
+
+学习进度
+完成单词、切换阶段等操作先同步写入 localStorage 检查点，再排队写入 IndexedDB。
+旧保存完成时不会删除新检查点；保存中的新进度不会被忽略；清空练习也记录清空状态。
+恢复包含流程游标、分组子阶段、词序、当前索引、当前键入内容和循环次数。
+已拼完但尚未按空格的单词保持完成状态，无需再次拼写；部分输入也能在正常退出后恢复。
+返回主页前等待保存；刷新和页面隐藏时补存；桌面关闭时等待页面保存确认，最多等待 1.5 秒。
+既有 IndexedDB 缓存仍兼容；不清空个人学习数据，不另行导出 ZIP 备份。
+
+验证
+node --test tests/*.test.mjs：17 项测试覆盖旧词典/语音行为、音色列表与 ID、检查点隔离及写入顺序。
+独立测试窗口实际执行键盘输入、刷新、返回主页、关闭进程并重新进入，以及音色选择、试听和重载。
+复测步骤：
+1. 关闭旧测试窗口，运行 .\Build-TypeWordsDesktop.ps1 -OutputDirectory .local\desktop-candidate。
+2. 运行 .\Start-TypeWords.ps1 -NoBrowser 启动已构建的本地服务。
+3. 打开候选 exe，参数为 --profile "项目绝对路径\.local\desktop-test-profile" --no-migrate --debug-port 9228。
+4. 在项目根目录运行 node scripts/smoke-desktop-regressions.mjs --test-profile。
+测试仅使用上述可丢弃配置，会清空其中的 localhost:5567 数据，禁止指向个人学习配置。
+结果写入 .local/desktop-regression-results.json；个人数据与测试生成物均不提交到 Git。

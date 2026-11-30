@@ -6,6 +6,7 @@ import { ENV, PronunciationApi, SoundFileOptions } from '../config/env'
 import { Toast } from '@/base'
 import { withAppBaseURL } from '../utils/base-url'
 import { cancelBrowserSpeech, speakWithBrowser } from '../utils/speech'
+import { getWindowsVoiceName } from '../utils/tts-voices'
 
 /**
  * 获取当前浏览器的 OS+浏览器 组合 key，用于 ttsVoiceMap 的索引
@@ -227,12 +228,15 @@ function playMedia(url: string, generation: number, options: TTsPlayOptions): Pr
 
 async function playSpeechFallback(text: string, generation: number, options: TTsPlayOptions, allowOnline: boolean) {
   const current = () => generation === wordPlaybackGeneration
+  const windowsVoice = getWindowsVoiceName(options.voiceName)
   let ok = false
   try {
-    ok = await speakWithBrowser(text, {
-      isCurrent: current, rate: options.rate ?? 1, volume: options.volume ?? 1,
-      pitch: options.pitch, lang: options.lang ?? 'en-US', voiceName: options.voiceName, onPlay: options.onPlay,
-    })
+    if (!windowsVoice) {
+      ok = await speakWithBrowser(text, {
+        isCurrent: current, rate: options.rate ?? 1, volume: options.volume ?? 1,
+        pitch: options.pitch, lang: options.lang ?? 'en-US', voiceName: options.voiceName, onPlay: options.onPlay,
+      })
+    }
   } catch {}
   if (!current()) return
   if (!ok) {
@@ -240,7 +244,8 @@ async function playSpeechFallback(text: string, generation: number, options: TTs
     speechRequest = controller
     const timer = setTimeout(() => controller.abort(), 18000)
     try {
-      const response = await fetch(withAppBaseURL(`/api/local-speech?text=${encodeURIComponent(text)}`), { signal: controller.signal })
+      const query = new URLSearchParams({ text, voice: windowsVoice, lang: options.lang ?? 'en-US' })
+      const response = await fetch(withAppBaseURL(`/api/local-speech?${query}`), { signal: controller.signal })
       if (response.ok && current()) {
         const audio = await response.blob()
         if (current()) {

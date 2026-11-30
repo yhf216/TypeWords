@@ -1,9 +1,11 @@
+param([string]$OutputDirectory = '.local\desktop')
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $config = Get-Content -LiteralPath (Join-Path $root 'desktop\webview2.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 $package = Join-Path $root ('.local\downloads\microsoft.web.webview2.' + $config.version + '.nupkg')
 $sdk = Join-Path $root ('.local\tooling\webview2-' + $config.version)
-$target = Join-Path $root '.local\desktop'
+$target = [IO.Path]::GetFullPath((Join-Path $root $OutputDirectory))
+if (-not $target.StartsWith((Join-Path $root '.local') + '\', [StringComparison]::OrdinalIgnoreCase)) { throw 'The build output must stay inside .local.' }
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (-not (Test-Path -LiteralPath $compiler)) { throw 'The Windows .NET Framework C# compiler is required.' }
 New-Item -ItemType Directory -Path (Split-Path $package),$target -Force | Out-Null
@@ -20,4 +22,4 @@ $compilerArgs += '/win32manifest:' + (Join-Path $root 'desktop\app.manifest')
 & $compiler @compilerArgs
 if ($LASTEXITCODE -ne 0) { throw 'Desktop compilation failed.' }
 Copy-Item -LiteralPath (Join-Path $root 'desktop\TypeWords.Desktop.exe.config') -Destination $target -Force
-Write-Output 'Built .local\desktop\TypeWords.Desktop.exe using the existing Windows WebView2 runtime.'
+Write-Output ('Built ' + (Join-Path $target 'TypeWords.Desktop.exe'))

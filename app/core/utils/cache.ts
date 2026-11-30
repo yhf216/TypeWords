@@ -2,6 +2,7 @@ import type { PracticeData, TaskWords } from '../types'
 import { WordPracticeMode, WordPracticeStage, WordPracticeType } from '../types/enum'
 import type { PracticeState } from '../stores'
 import { get, set } from 'idb-keyval'
+import { readPracticeJournal, acknowledgePracticeJournal } from './practice-journal'
 
 type CacheConfig = { key: string; version: number }
 
@@ -280,11 +281,12 @@ async function setLocal<T>(config: CacheConfig, val: T | null, updated_at: strin
 }
 
 export async function getPracticeWordCacheLocal(): Promise<PracticeWordCacheStored | null> {
-  return getLocal<PracticeWordCacheStored>(PRACTICE_WORD_CACHE)
+  return (await getPracticeWordCacheLocalWithMeta())?.val ?? null
 }
 
 export async function getPracticeWordCacheLocalWithMeta(): Promise<LocalCacheResult<PracticeWordCacheStored> | null> {
-  return getLocalWithMeta<PracticeWordCacheStored>(PRACTICE_WORD_CACHE)
+  const persisted = await getLocalWithMeta<PracticeWordCacheStored>(PRACTICE_WORD_CACHE)
+  return readPracticeJournal() ?? persisted
 }
 
 export async function setPracticeWordCacheLocal(
@@ -292,6 +294,8 @@ export async function setPracticeWordCacheLocal(
   updated_at?: string
 ): Promise<void> {
   await setLocal(PRACTICE_WORD_CACHE, cache, updated_at)
+  const pending = readPracticeJournal()
+  if (pending && updated_at && Date.parse(updated_at) >= Date.parse(pending.updated_at)) acknowledgePracticeJournal(JSON.stringify(pending))
 }
 
 export async function getPracticeArticleCacheLocal(): Promise<PracticeArticleCache | null> {

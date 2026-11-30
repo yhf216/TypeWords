@@ -22,6 +22,14 @@ export function useInit() {
   let fetching2 = false
   let restoreFetching = false
 
+  const flushOnExit = (event?: Event) => {
+    if (!store.load || !settingStore.load) return
+    const saves = [dataSync.saveLocalAndSync(SyncDataType.setting, settingStore.$state, { pullWhenRemoteNewer: false })]
+    if (!runtimeStore.globalLoading) saves.push(dataSync.saveDictState(store.$state, { pullWhenRemoteNewer: false }))
+    const pending = Promise.all(saves).catch(error => console.error('[persistence] Exit save failed', error))
+    ;(event as CustomEvent | undefined)?.detail?.waitUntil?.(pending)
+  }
+
   const onvisibilitychange = async () => {
     focus = !document.hidden
     if (focus) {
@@ -42,6 +50,8 @@ export function useInit() {
 
   onUnmounted(() => {
     document.removeEventListener('visibilitychange', onvisibilitychange)
+    window.removeEventListener('pagehide', flushOnExit)
+    window.removeEventListener('typewords:flush', flushOnExit)
   })
 
   //init 有可能重复执行，因为从老网站导了数据之后需要 init
@@ -54,6 +64,8 @@ export function useInit() {
     unsub?.()
     unsub2?.()
     document.removeEventListener('visibilitychange', onvisibilitychange)
+    window.removeEventListener('pagehide', flushOnExit)
+    window.removeEventListener('typewords:flush', flushOnExit)
 
     await ensureHashGuardBeforeInit()
     // await userStore.init()
@@ -71,6 +83,8 @@ export function useInit() {
 
     //等数据全部准备好，再开启监听，避免循环保存-同步
     document.addEventListener('visibilitychange', onvisibilitychange)
+    window.addEventListener('pagehide', flushOnExit)
+    window.addEventListener('typewords:flush', flushOnExit)
     //用 $subscribe 替代 watch
     unsub = store.$subscribe(
       debounce(async (mutation, data: BaseState) => {

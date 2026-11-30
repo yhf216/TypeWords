@@ -35,6 +35,7 @@ import WordMetaPanel from './WordMetaPanel.vue'
 import { useOnKeyboardEventListener } from '@/core/hooks/event.ts'
 import { _nextTick, throttle } from '@/core'
 import { usePracticeTypeWordController } from '@/core/composables/practice-words/usePracticeTypeWordController.ts'
+import type { PracticeTypingCheckpoint } from '@/core/composables/practice-words/typing-checkpoint'
 
 const { t: $t } = useI18n()
 
@@ -45,6 +46,7 @@ interface IProps {
   practiceType: WordPracticeType
   /** 当前练习阶段标识，用于重置“显示单词”计错状态。 */
   phaseKey: string
+  checkpoint?: PracticeTypingCheckpoint
 }
 
 const props = withDefaults(defineProps<IProps>(), {
@@ -59,6 +61,7 @@ const emit = defineEmits<{
   skip: []
   toggleSimple: []
   quickMark: []
+  checkpoint: []
 }>()
 
 const settingStore = useSettingStore()
@@ -324,6 +327,8 @@ useEvents([
   [ShortcutKey.CollectToDict, () => openCollectPicker({ currentTarget: collectAnchorRef.value } as any)],
   [ShortcutKey.PlayWordPronunciation, play],
 ])
+
+defineExpose({ getCheckpoint: () => typingCoreRef?.getCheckpoint() })
 </script>
 
 <template>
@@ -367,6 +372,8 @@ useEvents([
             :word="word"
             :active="isTypingWord && !editingNote"
             :practiceType="practiceType"
+            :phase-key="phaseKey"
+            :checkpoint="checkpoint"
             :isWordMasked="effective.isWordMasked"
             v-model:showWordResult="showWordResult"
             :showFullWord="showFullWord"
@@ -374,6 +381,7 @@ useEvents([
             @play="playWord"
             @complete="onTypingCoreComplete"
             @wrong="onTypingCoreWrong"
+            @checkpoint="emit('checkpoint')"
           />
         </div>
       </Tooltip>

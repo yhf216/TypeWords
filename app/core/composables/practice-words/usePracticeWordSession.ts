@@ -53,6 +53,7 @@ export function usePracticeWordSession(options: PracticeWordSessionOptions) {
   const statStore = usePracticeStore()
   const settingStore = useSettingStore()
   const runtimeStore = useRuntimeStore()
+  const initialRouteData = runtimeStore.routeData
   const { isWordSimple, toggleWordSimple } = useWordOptions()
   const { getGradeByWrongTimes } = useGetGradeByWrongTimes()
   const { nextCard } = useNextCard()
@@ -301,8 +302,8 @@ export function usePracticeWordSession(options: PracticeWordSessionOptions) {
         review: getShufflePracticeWords(
           store.sdict.words,
           {
-            total: runtimeStore.routeData?.total ?? options.getTaskWords().review.length,
-            range: runtimeStore.routeData?.shuffleRange ?? { start: 0, end: store.sdict.lastLearnIndex },
+            total: initialRouteData?.total ?? options.getTaskWords().review.length,
+            range: initialRouteData?.shuffleRange ?? { start: 0, end: store.sdict.lastLearnIndex },
           },
           store.getIgnoreWordsSet()
         ).words,

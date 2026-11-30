@@ -38,6 +38,8 @@ fork 仓库：https://github.com/yhf216/TypeWords
 个人数据保存在哪里
 - 词书、收藏、错词、已掌握、学习与复习记录、设置、文章进度及自定义音频，主要保存于浏览器 IndexedDB。
 - 部分界面状态、引导标记、同步配置等保存于 localStorage。
+- 单词练习会同步记录本地检查点，再排队写入 IndexedDB；退出、刷新或返回后恢复当前阶段、位置及键入状态。
+  已拼完但尚未按空格确认的单词也会恢复。检查点位于同一配置的 localStorage，不是另外导出的备份文件。
 - 新桌面入口固定使用独立 WebView2 用户数据目录：
   D:\Personal Documents\TypeWords\.local\desktop-profile
   IndexedDB 的实际文件在其 EBWebView\Default\IndexedDB 下；默认数据库为 keyval-store。
@@ -78,6 +80,8 @@ fork 仓库：https://github.com/yhf216/TypeWords
 
 维护与排错
 - 后台日志：.local\logs\server.log、.local\logs\server-error.log。
+  TTS 音色可在“设置 → 音效设置”选择；桌面窗口也能使用系统安装的 Windows 英文语音。
+  本机已检测到 Microsoft Zira Desktop；选择后可试听，音色会随设置保存。
   窗口错误日志：.local\logs\desktop-error.log；最近一次启动计时：.local\logs\desktop-startup.json。
 - 5567 端口被其他程序占用时，启动器会提示；解决占用后重试，避免随意改端口而改变数据来源。
 - 修复或重新创建桌面快捷方式：PowerShell 中运行 .\Create-DesktopShortcuts.ps1。

@@ -13,9 +13,14 @@ import {
 import { useDataSyncPersistence } from '@/core/composables/useDataSyncPersistence.ts'
 import { shouldFetchRemote } from '@/core/utils/index.ts'
 import type { PracticeSessionSnapshot } from './practice-flow-types.ts'
+import type { PracticeTypingCheckpoint } from './typing-checkpoint.ts'
+import { stagePracticeJournal, acknowledgePracticeJournal, createSerialWriteQueue } from '../../utils/practice-journal'
+
+const enqueueWrite = createSerialWriteQueue()
 
 export type PracticeData = Omit<LegacyPracticeData, 'isTypingWrongWord' | 'question'> & {
   question: Question | null
+  typingCheckpoint?: PracticeTypingCheckpoint
 }
 
 export type PracticeWordCache = {
@@ -167,9 +172,21 @@ export function usePracticeWordPersistence() {
   const dataSync = useDataSyncPersistence()
   const settingStore = useSettingStore()
 
-  async function save(data: PracticeWordCache | null) {
-    const compact = serializePracticeWordCache(data)
-    return await dataSync.saveLocalAndSync(SyncDataType.practice_word, compact, { pullWhenRemoteNewer: false })
+  function stage(data: PracticeWordCache | null) {
+    return stagePracticeJournal(serializePracticeWordCache(data), PRACTICE_WORD_CACHE.version)
+  }
+
+  function saveStaged(checkpoint: ReturnType<typeof stage>) {
+    return enqueueWrite(async () => {
+      await dataSync.saveLocalAndSync(SyncDataType.practice_word, checkpoint.payload.val, {
+        pullWhenRemoteNewer: false, updatedAt: checkpoint.payload.updated_at,
+      })
+      acknowledgePracticeJournal(checkpoint.serialized)
+    })
+  }
+
+  function save(data: PracticeWordCache | null) {
+    return saveStaged(stage(data))
   }
 
   async function load(): Promise<PracticeWordCache | null> {
@@ -230,5 +247,5 @@ export function usePracticeWordPersistence() {
     return resolveNewerRemotePracticeCacheTime(meta, knownUpdatedAt)
   }
 
-  return { load, save, clear, getRemoteUpdateTime }
+  return { load, save, stage, saveStaged, clear, getRemoteUpdateTime }
 }

@@ -51,6 +51,7 @@ type LocalPersistMeta = {
 }
 
 type SaveLocalAndSyncOptions = {
+  updatedAt?: string
   client?: SupabaseClient | null
   pullWhenRemoteNewer?: boolean
   pushWhenLocalNewer?: boolean
@@ -425,7 +426,7 @@ export function useDataSyncPersistence() {
       const localMeta = remoteEnabled ? await getLocalPersistMeta(type) : null
       // console.log('saveLocalAndSync-localMeta', localMeta)
       //先保存，再同步
-      const updated_at = new Date().toISOString()
+      const updated_at = options?.updatedAt ?? new Date().toISOString()
       await persistLocalState(type, data, updated_at)
 
       if (!remoteEnabled) return

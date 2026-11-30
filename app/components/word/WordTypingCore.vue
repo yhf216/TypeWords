@@ -11,6 +11,7 @@ import { _nextTick, last } from '@/core/utils'
 import { useOnKeyboardEventListener } from '@/core/hooks/event.ts'
 import { Toast } from '@/base'
 import { usePracticeWordTyping } from '@/core/composables/practice-words/usePracticeWordTyping.ts'
+import { matchesTypingCheckpoint, type PracticeTypingCheckpoint } from '@/core/composables/practice-words/typing-checkpoint'
 
 interface IProps {
   word: Word
@@ -20,6 +21,8 @@ interface IProps {
   showFullWord: boolean
   wordFontSize: number
   active?: boolean
+  phaseKey?: string
+  checkpoint?: PracticeTypingCheckpoint
 }
 
 const props = withDefaults(defineProps<IProps>(), {
@@ -36,6 +39,7 @@ const emit = defineEmits<{
   complete: []
   wrong: []
   play: [trigger: WordPlayTrigger]
+  checkpoint: []
 }>()
 
 const settingStore = useSettingStore()
@@ -128,11 +132,15 @@ useOnKeyboardEventListener(
 
 watch(
   () => props.word,
-  () => resetTypingCore(WordPlayTrigger.NewWord),
+  () => {
+    resetTypingCore(WordPlayTrigger.NewWord)
+    if (matchesTypingCheckpoint(props.checkpoint, props.word.word, props.phaseKey ?? '')) typing.restoreCheckpoint(props.checkpoint!)
+  },
   { immediate: true }
 )
 
 watch([input, () => props.showFullWord, () => props.practiceType], checkCursorPosition)
+watch([isWordCorrect, typing.wordRepeatCount], () => emit('checkpoint'), { flush: 'post' })
 
 function deactivate() {
   clearDeferredTimers()
@@ -158,6 +166,7 @@ onUnmounted(deactivate)
 defineExpose({
   isWordRight: () => isWordCorrect.value,
   setWordTestResult,
+  getCheckpoint: () => typing.getCheckpoint(props.phaseKey ?? ''),
 })
 </script>
 
