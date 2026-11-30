@@ -77,6 +77,7 @@ export function getDefaultPracticeData(origin?: Partial<PracticeData>, val?: Par
     ratingMap: {},
     wrongTimes: 0,
     question: null,
+    typingCheckpoint: undefined,
     ...val,
   }) as PracticeData
 }

@@ -107,6 +107,12 @@ try {
   await wait(`${inputText}===${JSON.stringify(firstWord)}`)
   await type(' ')
   await wait(`${currentWord}!==${JSON.stringify(firstWord)}`)
+  // An explicit restart must clear the restored answer, unlike resuming the session.
+  await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,modifiers:2})
+  await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,modifiers:0})
+  await wait(`${currentWord}===${JSON.stringify(firstWord)} && ${inputText}===''`)
+  await type(firstWord); await type(' ')
+  await wait(`${currentWord}!==${JSON.stringify(firstWord)}`)
   const secondWord = await evaluate(currentWord)
   await send('Page.reload',{ignoreCache:true})
   await wait(`document.querySelector('.typing-core') && ${currentWord}===${JSON.stringify(secondWord)}`)
@@ -168,7 +174,7 @@ try {
   const speech = await evaluate(`(async()=>{const query=new URLSearchParams({text:'The next word is ready.',voice:${JSON.stringify(voiceName)}});const valid=await fetch('/api/local-speech?'+query);query.set('voice','Not an installed voice');const invalid=await fetch('/api/local-speech?'+query);return{valid:valid.status,bytes:(await valid.arrayBuffer()).byteLength,invalid:invalid.status}})()`)
   assert.equal(speech.valid,200); assert.ok(speech.bytes>44); assert.equal(speech.invalid,503)
   assert.deepEqual(errors,[])
-  const result={firstWord,secondWord,thirdWord,reloadCompletedInput:true,reloadAdvancedWord:true,routeResume:true,nativeClosePartialInput:partial,loopResume:true,windowsVoice:voiceName,voicePreviewPlayed:true,voiceSelectionPersisted:true,speech,applicationErrors:errors.length}
+  const result={firstWord,secondWord,thirdWord,reloadCompletedInput:true,explicitRestartClearsInput:true,reloadAdvancedWord:true,routeResume:true,nativeClosePartialInput:partial,loopResume:true,windowsVoice:voiceName,voicePreviewPlayed:true,voiceSelectionPersisted:true,speech,applicationErrors:errors.length}
   await writeFile('.local/desktop-regression-results.json',JSON.stringify(result,null,2))
   console.log(JSON.stringify(result,null,2))
 } finally { socket?.close() }
