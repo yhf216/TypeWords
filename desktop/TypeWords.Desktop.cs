@@ -351,7 +351,7 @@ namespace TypeWords.Desktop {
       closingRequested = true;
       try {
         if (browser.CoreWebView2 != null) {
-          flushFinished = new TaskCompletionSource<bool>();
+          flushFinished = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
           var script = browser.CoreWebView2.ExecuteScriptAsync("(()=>{const tasks=[];window.dispatchEvent(new CustomEvent('typewords:flush',{detail:{waitUntil:p=>tasks.push(p)}}));Promise.allSettled(tasks).then(()=>chrome.webview.postMessage({type:'flush-complete'}));})()");
           var flushed = Task.WhenAll(script, flushFinished.Task);
           var timeout = Task.Delay(1500);
@@ -378,7 +378,8 @@ namespace TypeWords.Desktop {
       if (message.Msg == 0x86 && WindowState != FormWindowState.Minimized) {
         message.LParam = new IntPtr(-1);
         base.WndProc(ref message);
-        Invalidate(true);
+        Invalidate(false);
+        titlebar.Invalidate(true);
         return;
       }
       if (message.Msg == 0x85) { message.Result = IntPtr.Zero; return; }
