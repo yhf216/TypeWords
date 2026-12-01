@@ -56,4 +56,7 @@ test('typing state applies only to the same word and phase, including loop subst
   assert.equal(matchesTypingCheckpoint(checkpoint,'cancel','system:0:1:main:1'),false)
   assert.equal(matchesTypingCheckpoint(checkpoint,'different',checkpoint.phaseKey),false)
   assert.equal(matchesTypingCheckpoint({...checkpoint,repeatCount:-1},'cancel',checkpoint.phaseKey),false)
+  assert.equal(matchesTypingCheckpoint({...checkpoint,judged:false},'cancel',checkpoint.phaseKey),true)
+  assert.equal(matchesTypingCheckpoint({...checkpoint,judged:true},'cancel',checkpoint.phaseKey),true)
+  assert.equal(matchesTypingCheckpoint({...checkpoint,judged:'true'},'cancel',checkpoint.phaseKey),false)
 })

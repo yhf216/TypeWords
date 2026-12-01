@@ -20,6 +20,7 @@ export interface PracticeTypingSettings {
   spaceCooldownTime: number
   autoNextWord: boolean
   inputWrongClear: boolean
+  reviewCheckMode?: 'manual' | 'auto'
 }
 
 export interface PracticeTypingNotice {
@@ -54,6 +55,7 @@ export function usePracticeWordTyping(options: PracticeWordTypingOptions) {
   const wrong = ref('')
   const wholeInputAttempt = ref<boolean | null>(null)
   const inputLock = ref(false)
+  const inputJudged = ref(false)
   const wordRepeatCount = ref(0)
   const wordCompletedTime = ref(0)
   let jumpTimer: ReturnType<typeof setTimeout> | null = null
@@ -64,6 +66,10 @@ export function usePracticeWordTyping(options: PracticeWordTypingOptions) {
   const setTimer = options.setTimer ?? setTimeout
   const clearTimer = options.clearTimer ?? clearTimeout
   const now = options.now ?? Date.now
+
+  // Keep the attempt's policy when showing a result temporarily reveals the answer.
+  const isReviewInput = computed(() => wholeInputAttempt.value === false ||
+    (wholeInputAttempt.value === null && options.getIsWordMasked()))
 
   const inputCharacterStates = computed(() => {
     const settings = options.getSettings()
@@ -115,6 +121,8 @@ export function usePracticeWordTyping(options: PracticeWordTypingOptions) {
       if (options.getWord().word !== wordKey) return
       wrong.value = input.value = ''
       wholeInputAttempt.value = null
+      inputJudged.value = false
+      options.setShowWordResult(false)
       wordRepeatCount.value++
       inputLock.value = false
       options.onPlay(WordPlayTrigger.RepeatWord)
@@ -150,13 +158,45 @@ export function usePracticeWordTyping(options: PracticeWordTypingOptions) {
     return event.code === 'Space' || event.key === ' '
   }
 
+  function judgeReviewInput() {
+    if (!input.value || inputJudged.value) return
+    inputJudged.value = true
+    inputLock.value = true
+    options.setShowWordResult(true)
+    if (isWordCorrect.value) {
+      completeCurrentInput()
+      if (options.getPracticeType() === WordPracticeType.Dictation) options.onPlay(WordPlayTrigger.DictationReveal)
+    } else {
+      options.playBeep()
+      typo()
+    }
+  }
+
+  function typeReviewCharacter(event: PracticeTypingInput, target: string) {
+    wholeInputAttempt.value = false
+    if (isSpace(event)) {
+      if (!input.value) return
+      // Spaces inside a phrase are text, while the final space submits it.
+      if (!target.includes(' ') || input.value.length >= target.length) {
+        judgeReviewInput()
+        return
+      }
+    }
+    input.value += normalizePracticeInputCharacter(
+      { key: event.key, code: event.code ?? '', shiftKey: event.shiftKey ?? false }, target[input.value.length]
+    )
+    wrong.value = ''
+    options.playKeyboardAudio()
+    if (options.getSettings().reviewCheckMode === 'auto' && input.value.length >= target.length) judgeReviewInput()
+  }
+
   function typeCharacter(event: PracticeTypingInput) {
     if (event.code === 'Backspace') return backspace()
     const target = options.getWord().word
     const settings = options.getSettings()
 
     if (inputLock.value) {
-      if (wholeInputAttempt.value && !isWordCorrect.value) {
+      if ((wholeInputAttempt.value || (isReviewInput.value && inputJudged.value)) && !isWordCorrect.value) {
         options.onNotice?.({ type: 'delete-reinput' })
         return
       }
@@ -193,6 +233,8 @@ export function usePracticeWordTyping(options: PracticeWordTypingOptions) {
       }
       return
     }
+
+    if (isReviewInput.value) return typeReviewCharacter(event, target)
 
     inputLock.value = true
     if (options.getPracticeType() === WordPracticeType.Dictation) {
@@ -273,6 +315,16 @@ export function usePracticeWordTyping(options: PracticeWordTypingOptions) {
 
   function backspace(nextValue?: string) {
     options.playKeyboardAudio()
+    if (isReviewInput.value) {
+      clearDeferredTimers()
+      inputLock.value = false
+      inputJudged.value = false
+      wordCompletedTime.value = 0
+      options.setShowWordResult(false)
+      input.value = nextValue ?? input.value.slice(0, -1)
+      wrong.value = ''
+      return
+    }
     inputLock.value = false
     if (options.getPracticeType() === WordPracticeType.Dictation && options.getShowWordResult()) {
       input.value = wrong.value = ''
@@ -291,6 +343,7 @@ export function usePracticeWordTyping(options: PracticeWordTypingOptions) {
     clearDeferredTimers()
     wrong.value = input.value = ''
     wholeInputAttempt.value = null
+    inputJudged.value = false
     wordRepeatCount.value = 0
     inputLock.value = false
     wordCompletedTime.value = 0
@@ -315,6 +368,7 @@ export function usePracticeWordTyping(options: PracticeWordTypingOptions) {
       word: options.getWord().word, phaseKey, input: input.value,
       repeatCount: wordRepeatCount.value, wholeInputAttempt: wholeInputAttempt.value,
       showWordResult: options.getShowWordResult(),
+      judged: inputJudged.value,
     }
   }
 
@@ -324,11 +378,14 @@ export function usePracticeWordTyping(options: PracticeWordTypingOptions) {
     wrong.value = ''
     wordRepeatCount.value = checkpoint.repeatCount
     wholeInputAttempt.value = checkpoint.wholeInputAttempt
+    inputJudged.value = checkpoint.judged ?? (isWordCorrect.value ||
+      (options.getPracticeType() === WordPracticeType.Dictation && checkpoint.showWordResult))
     options.setShowWordResult(checkpoint.showWordResult)
-    inputLock.value = isWordCorrect.value || (options.getPracticeType() === WordPracticeType.Dictation && checkpoint.showWordResult)
+    inputLock.value = isReviewInput.value ? inputJudged.value :
+      isWordCorrect.value || (options.getPracticeType() === WordPracticeType.Dictation && checkpoint.showWordResult)
     wordCompletedTime.value = 0
     // Resume an interrupted automatic advance/repetition without replaying success effects.
-    if (isWordCorrect.value && options.getSettings().autoNextWord &&
+    if (isWordCorrect.value && (!isReviewInput.value || inputJudged.value) && options.getSettings().autoNextWord &&
       [WordPracticeType.FollowWrite, WordPracticeType.Spell].includes(options.getPracticeType())) completeTypeWord(true)
   }
 
@@ -337,6 +394,8 @@ export function usePracticeWordTyping(options: PracticeWordTypingOptions) {
     wrong,
     wholeInputAttempt,
     inputLock,
+    inputJudged,
+    isReviewInput,
     wordCompletedTime,
     inputCharacterStates,
     isWordCorrect,

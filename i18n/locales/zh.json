@@ -820,5 +820,12 @@
 	"spell": "拼写",
 	"listen": "听写",
 	"dictation": "默写",
-	"identify": "自测"
+	"identify": "自测",
+	"review_check_mode": "复习拼写判定",
+	"review_check_mode_desc": "仅影响遮住答案的拼写，输入中不提示对错。自动模式在达到目标词长度时判定；判错后可按退格键修改。普通学习保持原有反馈。",
+	"review_check_manual": "完成输入后手动按空格进行判别对错",
+	"review_check_auto": "完成输入后自动判别对错",
+	"review_check_manual_hint": "输入完成后按空格键判断对错",
+	"review_check_auto_hint": "输入达到单词长度后自动判断对错",
+	"review_check_continue": "拼写正确，按空格键继续"
 }

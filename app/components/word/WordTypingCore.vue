@@ -72,6 +72,8 @@ const {
   wrong,
   wholeInputAttempt,
   inputLock,
+  inputJudged,
+  isReviewInput,
   inputCharacterStates,
   isWordCorrect,
   typeCharacter,
@@ -140,7 +142,7 @@ watch(
 )
 
 watch([input, () => props.showFullWord, () => props.practiceType], checkCursorPosition)
-watch([isWordCorrect, typing.wordRepeatCount], () => emit('checkpoint'), { flush: 'post' })
+watch([input, isWordCorrect, typing.wordRepeatCount, inputJudged], () => emit('checkpoint'), { flush: 'post' })
 
 function deactivate() {
   clearDeferredTimers()
@@ -165,6 +167,7 @@ onUnmounted(deactivate)
 
 defineExpose({
   isWordRight: () => isWordCorrect.value,
+  getInputStatus: () => ({ review: isReviewInput.value, judged: inputJudged.value, correct: isWordCorrect.value }),
   setWordTestResult,
   getCheckpoint: () => typing.getCheckpoint(props.phaseKey ?? ''),
 })
@@ -174,7 +177,12 @@ defineExpose({
   <div
     class="typing-core"
     ref="typingWordRef"
-    :class="wrong || (wholeInputAttempt && inputLock && !isWordCorrect) ? 'is-wrong' : ''"
+    :class="{
+      'is-wrong': !!wrong || ((isReviewInput ? inputJudged : wholeInputAttempt && inputLock) && !isWordCorrect),
+      'review-pending': isReviewInput && !inputJudged,
+      'review-correct': isReviewInput && inputJudged && isWordCorrect,
+      'review-incorrect': isReviewInput && inputJudged && !isWordCorrect,
+    }"
   >
     <!-- 默写模式 -->
     <div v-if="practiceType === WordPracticeType.Dictation">
@@ -187,18 +195,24 @@ defineExpose({
       <div
         class="mt-2 min-w-120 pb-1 dictation"
         :style="{ minHeight: wordFontSize + 'px' }"
-        :class="showWordResult ? (isWordCorrect ? 'right' : 'wrong') : ''"
+        :class="(isReviewInput ? inputJudged : showWordResult) ? (isWordCorrect ? 'right' : 'wrong') : ''"
       >
         <template v-for="i in input">
           <span class="l" v-if="i !== ' '">{{ i }}</span>
-          <Space class="l" v-else :is-wrong="showWordResult ? !isWordCorrect : false" :is-wait="!showWordResult" />
+          <Space class="l" v-else :is-wrong="inputJudged && !isWordCorrect" :is-wait="!inputJudged" />
         </template>
       </div>
     </div>
 
     <!-- 非默写模式 -->
     <template v-else>
-      <template v-if="wholeInputAttempt">
+      <template v-if="isReviewInput">
+        <template v-for="(character, index) in input" :key="index">
+          <span class="l" v-if="character !== ' '" :class="inputJudged ? (isWordCorrect ? 'input' : 'wrong') : ''">{{ character }}</span>
+          <Space class="l" v-else :is-wrong="inputJudged && !isWordCorrect" :is-wait="!inputJudged" />
+        </template>
+      </template>
+      <template v-else-if="wholeInputAttempt">
         <template v-for="(item, index) in inputCharacterStates" :key="index">
           <span v-if="item.character === ' '" class="l">
             <Space :is-wrong="!item.isCorrect" :is-wait="false" />
@@ -208,7 +222,7 @@ defineExpose({
       </template>
       <span class="input" v-else-if="input">{{ input }}</span>
       <span class="wrong" v-if="wrong">{{ wrong }}</span>
-      <span class="letter" v-if="isWordMasked && !showFullWord">
+      <span class="letter" v-if="isWordMasked && !showFullWord && !(isReviewInput && inputJudged)">
         {{
           displayWord
             .split('')
@@ -216,7 +230,7 @@ defineExpose({
             .join('')
         }}
       </span>
-      <span class="letter" v-else>{{ displayWord }}</span>
+      <span class="letter" v-else-if="!(isReviewInput && inputJudged)">{{ displayWord }}</span>
     </template>
 
     <div

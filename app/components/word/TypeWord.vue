@@ -108,6 +108,7 @@ const localReveal = computed(() => ({
   showWordResult,
 }))
 const effective = useInjectedDisplayPolicy(localReveal)
+const typingView = useInjectedDisplayPolicy()
 
 function playWord(trigger: WordPlayTrigger) {
   if (trigger === WordPlayTrigger.Manual || settingStore.wordSound) typeWordController.playWord(trigger)
@@ -249,7 +250,13 @@ function onIdentifyMastered() {
 const notice = $computed(() => {
   let text = ''
   let show = false
-  if (props.practiceType === WordPracticeType.Identify) {
+  const status = typingCoreRef?.getInputStatus()
+  if (status?.review) {
+    text = status.judged
+      ? status.correct ? $t('review_check_continue') : $t('press_delete_reinput')
+      : $t(settingStore.reviewCheckMode === 'auto' ? 'review_check_auto_hint' : 'review_check_manual_hint')
+    show = true
+  } else if (props.practiceType === WordPracticeType.Identify) {
     if (showWordResult) {
       text = typingCoreRef?.isWordRight() ? '按空格键继续' : '请拼写单词'
       show = true
@@ -374,7 +381,7 @@ defineExpose({ getCheckpoint: () => typingCoreRef?.getCheckpoint() })
             :practiceType="practiceType"
             :phase-key="phaseKey"
             :checkpoint="checkpoint"
-            :isWordMasked="effective.isWordMasked"
+            :isWordMasked="typingView.isWordMasked"
             v-model:showWordResult="showWordResult"
             :showFullWord="showFullWord"
             :wordFontSize="settingStore.fontSize.wordForeignFontSize"

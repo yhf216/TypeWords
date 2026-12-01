@@ -17,6 +17,13 @@ const settingStore = useSettingStore()
       <Switch v-model="settingStore.inputWrongClear" />
     </SettingItem>
 
+    <SettingItem :title="$t('review_check_mode')" :desc="$t('review_check_mode_desc')" class="review-check-setting">
+      <RadioGroup v-model="settingStore.reviewCheckMode" class="flex-wrap justify-end">
+        <Radio value="manual" class="review-check-manual">{{ $t('review_check_manual') }}</Radio>
+        <Radio value="auto" class="review-check-auto">{{ $t('review_check_auto') }}</Radio>
+      </RadioGroup>
+    </SettingItem>
+
     <SettingItem :title="$t('word_repeat_setting')" class="gap-0!">
       <RadioGroup v-model="settingStore.repeatCount">
         <Radio :value="1" size="default">1</Radio>

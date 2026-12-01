@@ -820,5 +820,12 @@
 	"spell": "Spelling",
 	"listen": "Dictation",
 	"dictation": "Recall",
-	"identify": "Self-test"
+	"identify": "Self-test",
+	"review_check_mode": "Review spelling check",
+	"review_check_mode_desc": "Applies to spelling with the answer hidden. No correctness feedback while typing. Automatic checking starts at the target length. Use Backspace to edit a checked answer. Learning feedback is unchanged.",
+	"review_check_manual": "Press Space after typing to check",
+	"review_check_auto": "Check automatically after typing",
+	"review_check_manual_hint": "Finish typing, then press Space to check",
+	"review_check_auto_hint": "The answer is checked at the target word length",
+	"review_check_continue": "Correct. Press Space to continue"
 }
