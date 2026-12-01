@@ -7,7 +7,7 @@ import { connectDesktopTest, delay } from './lib/desktop-test-client.mjs'
 const client = await connectDesktopTest()
 const { send, evaluate, wait } = client
 const setting = "document.querySelector('#__nuxt').__vue_app__.config.globalProperties.$pinia._s.get('setting')"
-const core = "document.querySelector('.typing-core').__vueParentComponent.exposed"
+const core = "window.__typingCore()"
 const checkpoint = `${core}.getCheckpoint()`
 const input = `${checkpoint}.input`
 const target = `${checkpoint}.word`
@@ -42,7 +42,22 @@ async function wrongCount() {
 try {
   await send('Page.navigate',{url:'about:blank'}); await wait("location.href==='about:blank'")
   await send('Storage.clearDataForOrigin',{origin:'http://localhost:5567',storageTypes:'all'})
-  await send('Page.addScriptToEvaluateOnNewDocument',{source:"try{localStorage.setItem('tour-guide','1')}catch{}"})
+  await send('Page.addScriptToEvaluateOnNewDocument',{source:`
+    try{localStorage.setItem('tour-guide','1')}catch{}
+    // Read the component's public checkpoint API without relying on development-only DOM properties.
+    window.__typingCore=()=>{
+      function visit(node){
+        if(!node||typeof node!=='object')return;
+        if(node.component){
+          if(node.component.exposed?.getInputStatus)return node.component.exposed;
+          const found=visit(node.component.subTree);if(found)return found;
+        }
+        if(node.suspense){const found=visit(node.suspense.activeBranch);if(found)return found;}
+        if(Array.isArray(node.children))for(const child of node.children){const found=visit(child);if(found)return found;}
+      }
+      return visit(document.querySelector('#__nuxt')?.__vue_app__?._container?._vnode);
+    };
+  `})
   await send('Page.navigate',{url:'http://localhost:5567/setting?index=2'})
   await wait("document.querySelector('.review-check-manual.is-checked')")
   assert.equal(await evaluate(`${setting}.reviewCheckMode`),'manual')
@@ -58,7 +73,7 @@ try {
   await evaluate("document.querySelector('#study').click()")
   await wait("[...document.querySelectorAll('.base-button')].some(b=>b.innerText.trim()==='确认')")
   await evaluate("[...document.querySelectorAll('.base-button')].find(b=>b.innerText.trim()==='确认').click()")
-  await wait("document.querySelector('.typing-core')?.__vueParentComponent?.exposed?.getCheckpoint")
+  await wait("document.querySelector('.typing-core')&&window.__typingCore()?.getCheckpoint")
   await evaluate(`Object.assign(${setting},{autoNextWord:false,repeatCount:1,spaceCooldownTime:0,wordSound:false,autoPlayFirstSentence:false,keyboardSound:false,effectSound:false,practiceSentence:false,first:false,ignoreCase:true})`)
   const first = await evaluate(target)
   await type(first[0]); await wait("document.querySelector('.typing-core .input')")

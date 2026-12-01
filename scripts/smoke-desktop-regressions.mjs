@@ -58,7 +58,7 @@ async function type(text) {
     await send('Input.dispatchKeyEvent',{type:'keyUp',key,code,windowsVirtualKeyCode,modifiers:0})
   }
 }
-const inputText = "[...document.querySelectorAll('.typing-core .input')].map(e=>e.textContent).join('')"
+const inputText = "[...document.querySelectorAll('.typing-core .l')].map(e=>e.textContent).join('')"
 const currentWord = "document.querySelector('.typing-core').textContent.trim()"
 async function cache() {
   return await evaluate(`new Promise((resolve,reject)=>{const req=indexedDB.open('keyval-store');req.onerror=reject;req.onsuccess=()=>{const db=req.result;const get=db.transaction('keyval').objectStore('keyval').get('PracticeSaveWord');get.onsuccess=()=>{db.close();resolve(typeof get.result==='string'?JSON.parse(get.result):get.result)}}})`)
@@ -146,8 +146,10 @@ try {
   await wait(`${inputText}===${JSON.stringify(loopWord)}`)
   const loopCheckpoint = await evaluate("JSON.parse(localStorage.getItem('PracticeSaveWord:pending'))")
   assert.ok(loopCheckpoint.val.sessionSnapshot.cursor.loop)
+  assert.equal(loopCheckpoint.val.practiceData.typingCheckpoint.judged,false)
   await send('Page.reload',{ignoreCache:true})
   await wait(`${inputText}===${JSON.stringify(loopWord)}`)
+  assert.equal(await evaluate("!!document.querySelector('.typing-core.review-pending')"),true)
   await delay(700)
   assert.ok((await cache()).val.sessionSnapshot.cursor.loop)
 
