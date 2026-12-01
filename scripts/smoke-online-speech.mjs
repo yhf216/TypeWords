@@ -61,10 +61,12 @@ try{
   await wait("window.__played.some(p=>p.meta?.voice==='en-GB-SoniaNeural'&&p.meta.mime==='audio/mpeg'&&p.audio.currentTime>0.1)")
   await choose('Jenny');await preview('Jenny')
   await wait("window.__played.some(p=>p.meta?.voice==='en-US-JennyNeural'&&p.audio.currentTime>0.1)")
-  const text='Natural speech makes English practice clearer.'
+  // A unique phrase proves the live provider works even when previous runs populated the cache.
+  const text=`Natural speech makes English practice clearer. Check ${Date.now()}.`
   const british=await post('edge:en-GB-SoniaNeural',text,true)
   const american=await post('edge:en-US-JennyNeural',text,true)
   assert.equal(british.status,200);assert.equal(american.status,200)
+  assert.equal(british.cache,'miss');assert.equal(american.cache,'miss')
   assert.ok(british.bytes>1000&&american.bytes>1000);assert.notEqual(british.hash,american.hash)
   const offlineCache=await post('edge:en-GB-SoniaNeural',text,false)
   assert.equal(offlineCache.cache,'hit');assert.equal(offlineCache.hash,british.hash)
@@ -86,8 +88,11 @@ try{
   assert.equal(await evaluate(`${setting}.ttsOnlineEnabled`),false)
   assert.equal(await evaluate(`${setting}.ttsVoiceMap.some(v=>v.voice==='edge:en-GB-SoniaNeural')`),true)
   await evaluate("document.querySelector('.tts-online-switch').click()")
+  // A full CDP navigation reloads the app; allow the existing debounced settings save to finish.
+  await delay(1200)
   await send('Page.navigate',{url:'http://localhost:5567/words'})
   await wait("document.querySelector('#dict-local-ielts')")
+  assert.equal(await evaluate(`${setting}.ttsOnlineEnabled`),true)
   await evaluate("document.querySelector('#dict-local-ielts').click()")
   await wait("document.querySelector('#study')&&!document.querySelector('#study').classList.contains('disabled')")
   await evaluate("document.querySelector('#study').click()")

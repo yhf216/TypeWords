@@ -36,6 +36,8 @@ const updateDropdownPosition = async () => {
   await nextTick()
   await new Promise(requestAnimationFrame)
 
+  // The menu may close or unmount while waiting for layout.
+  if (!isOpen.value || !selectRef.value || !dropdownRef.value) return
   const rect = selectRef.value.getBoundingClientRect()
   const dropdownHeight = dropdownRef.value.offsetHeight
   const spaceBelow = window.innerHeight - rect.bottom
