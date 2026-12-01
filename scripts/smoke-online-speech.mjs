@@ -8,14 +8,19 @@ import { connectDesktopTest, delay } from './lib/desktop-test-client.mjs'
 const client=await connectDesktopTest()
 const {send,evaluate,wait}=client
 const setting="document.querySelector('#__nuxt').__vue_app__.config.globalProperties.$pinia._s.get('setting')"
+async function openVoices(){
+  await evaluate("{const wrapper=document.querySelector('.tts-voice-select .select__wrapper');if(!wrapper.classList.contains('active'))wrapper.click()}")
+  await wait("document.querySelector('.tts-voice-select .select__wrapper.active')&&!!document.querySelector('.select__dropdown .option')")
+}
 async function choose(name){
-  await evaluate("document.querySelector('.tts-voice-select .select__wrapper').click()")
+  await openVoices()
   await wait(`!![...document.querySelectorAll('.select__dropdown .option')].find(e=>e.textContent.includes(${JSON.stringify(name)}))`)
   await evaluate(`[...document.querySelectorAll('.select__dropdown .option')].find(e=>e.textContent.includes(${JSON.stringify(name)})).click()`)
   await wait(`document.querySelector('.tts-voice-select .select__label').textContent.includes(${JSON.stringify(name)})`)
 }
 async function preview(name){
-  await evaluate("window.__played=[];document.querySelector('.tts-voice-select .select__wrapper').click()")
+  await evaluate("window.__played=[]")
+  await openVoices()
   await evaluate(`[...document.querySelectorAll('.select__dropdown .option')].find(e=>e.textContent.includes(${JSON.stringify(name)})).querySelector('.icon-wrapper').click()`)
 }
 async function post(voice,text,allowNetwork){

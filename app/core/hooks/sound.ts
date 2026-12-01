@@ -7,7 +7,7 @@ import { Toast } from '@/base'
 import { withAppBaseURL } from '../utils/base-url'
 import { cancelBrowserSpeech, speakWithBrowser } from '../utils/speech'
 import { getWindowsVoiceName } from '../utils/tts-voices'
-import { EDGE_VOICE_PREFIX, getOnlineVoice, resolveOnlineVoice } from '../../../shared/online-voices'
+import { EDGE_VOICE_PREFIX, getOnlineVoice, resolveOnlineVoice } from '#shared/online-voices'
 
 /**
  * 获取当前浏览器的 OS+浏览器 组合 key，用于 ttsVoiceMap 的索引

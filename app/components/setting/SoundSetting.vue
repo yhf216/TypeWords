@@ -9,7 +9,7 @@ import { getBrowserKey, getAudioFileUrl, usePlayAudio, useTTsPlayAudio } from '@
 import { getSpeechVoices } from '@/core/utils/speech'
 import { combineTtsVoices } from '@/core/utils/tts-voices'
 import type { TtsVoiceOption } from '@/core/utils/tts-voices'
-import { ONLINE_VOICES, getOnlineVoice } from '../../../shared/online-voices'
+import { ONLINE_VOICES, getOnlineVoice } from '#shared/online-voices'
 import { useI18n } from 'vue-i18n'
 import { withAppBaseURL } from '@/core/utils/base-url'
 import {

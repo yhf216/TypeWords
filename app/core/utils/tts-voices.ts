@@ -1,4 +1,4 @@
-import { EDGE_VOICE_PREFIX, type OnlineVoice } from '../../../shared/online-voices.ts'
+import { EDGE_VOICE_PREFIX, type OnlineVoice } from '#shared/online-voices'
 
 export const WINDOWS_VOICE_PREFIX = 'windows:'
 export type TtsVoiceOption = { name: string; value: string; lang: string; localService: boolean; gender?: string; provider?: 'edge'; disabled?: boolean }

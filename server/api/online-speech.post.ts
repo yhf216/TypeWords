@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { mkdir, readFile, stat, rename, rm } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
 import { spawn } from 'node:child_process'
-import { getOnlineVoice } from '../../shared/online-voices'
+import { getOnlineVoice } from '#shared/online-voices'
 import { onlineSpeechPython, onlineSpeechAvailable } from '../utils/online-speech'
 
 const pending = new Map<string, Promise<Buffer>>()

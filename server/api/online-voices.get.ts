@@ -1,4 +1,4 @@
-import { ONLINE_VOICES } from '../../shared/online-voices'
+import { ONLINE_VOICES } from '#shared/online-voices'
 import { onlineSpeechAvailable } from '../utils/online-speech'
 
 export default defineEventHandler(async event => {

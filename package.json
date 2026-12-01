@@ -1,6 +1,9 @@
 {
   "name": "typewords",
   "private": true,
+  "imports": {
+    "#shared/*": "./shared/*.ts"
+  },
   "scripts": {
     "dev": "nuxt dev",
     "start": "nuxt dev",
