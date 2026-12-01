@@ -42,6 +42,16 @@ test('automatic voice selection prefers a local English voice', () => {
   assert.equal(rankSpeechVoices([online, { name: 'Chinese', lang: 'zh-CN', localService: true }, local])[0], local)
 })
 
+test('offline speech never chooses an online browser voice or the unspecified default voice', async () => {
+  assert.deepEqual(rankSpeechVoices([online,local],online.name,'en-US',false),[local])
+  const synth = new Synth()
+  synth.voices = [online]
+  globalThis.speechSynthesis = synth
+  globalThis.SpeechSynthesisUtterance = class { constructor(text) { this.text = text } }
+  assert.equal(await speakWithBrowser('Offline.',{isCurrent:()=>true,rate:1,volume:1,lang:'en-US',allowNetwork:false}),false)
+  assert.deepEqual(synth.attempts,[])
+})
+
 test('an unavailable preferred online voice retries local speech', async () => {
   const synth = new Synth()
   synth.voices = [online, local]

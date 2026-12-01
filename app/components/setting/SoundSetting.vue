@@ -8,6 +8,9 @@ import { ENV, SoundFileOptions } from '@/core/config/env.ts'
 import { getBrowserKey, getAudioFileUrl, usePlayAudio, useTTsPlayAudio } from '@/core/hooks/sound.ts'
 import { getSpeechVoices } from '@/core/utils/speech'
 import { combineTtsVoices } from '@/core/utils/tts-voices'
+import type { TtsVoiceOption } from '@/core/utils/tts-voices'
+import { ONLINE_VOICES, getOnlineVoice } from '../../../shared/online-voices'
+import { useI18n } from 'vue-i18n'
 import { withAppBaseURL } from '@/core/utils/base-url'
 import {
   useSoundMasterSettings,
@@ -16,6 +19,8 @@ import {
 } from '@/core/composables/useSoundMasterSettings.ts'
 
 const settingStore = useSettingStore()
+const { t, te, locale } = useI18n()
+const say = (key: string, fallback: string) => te(key) ? t(key) : fallback
 const {
   volumeExpanded,
   volumeIsUnified,
@@ -35,10 +40,23 @@ const showSpeedSubsInMaster = computed(() => speedExpanded.value)
 // ---- TTS 声色 ----
 const browserVoices = ref<SpeechSynthesisVoice[]>([])
 const windowsVoices = ref<{ name: string; lang: string }[]>([])
-const ttsVoiceList = computed(() => combineTtsVoices(browserVoices.value, windowsVoices.value))
+const onlineReady = ref(true)
+const ttsVoiceList = computed(() => combineTtsVoices(browserVoices.value, windowsVoices.value, ONLINE_VOICES, settingStore.ttsOnlineEnabled))
+const voiceLabel = (voice: TtsVoiceOption) => {
+  if (voice.provider !== 'edge') return voice.name
+  let language = voice.lang
+  try { language = new Intl.DisplayNames([locale.value], { type: 'language' }).of(voice.lang) ?? voice.lang } catch {}
+  const gender = voice.gender === 'Female' ? say('tts_female', 'Female') : say('tts_male', 'Male')
+  return `${voice.name} · ${language} · ${gender}`
+}
+const automaticLabel = computed(() => settingStore.ttsOnlineEnabled ? say('tts_auto_online', 'Automatic (online first)') : say('tts_auto_local', 'Automatic (local)'))
 
 let removeVoiceListener: (() => void) | undefined
 onMounted(() => {
+  void fetch(withAppBaseURL('/api/online-voices'), { signal: AbortSignal.timeout(3000) })
+    .then(response => response.ok ? response.json() : null)
+    .then(result => { onlineReady.value = result?.available === true })
+    .catch(() => { onlineReady.value = false })
   void fetch(withAppBaseURL('/api/local-voices'), { signal: AbortSignal.timeout(16000) })
     .then(response => response.ok ? response.json() : null)
     .then(result => { windowsVoices.value = result?.voices ?? [] })
@@ -135,26 +153,35 @@ function previewTtsVoice(voiceName: string) {
     <SettingItem v-if="showSpeedSubsInSections" :title="$t('sentence_speed')">
       <Slider v-model="settingStore.sentenceSoundSpeed" :step="0.1" :min="0.5" :max="3" showText showValue />
     </SettingItem>
+    <SettingItem :title="say('tts_online_enabled', 'Allow online natural voices')" :desc="say('tts_online_desc', 'Online speech sends the text to Microsoft. Unavailable requests fall back to a local voice; cached audio can be reused offline.')">
+      <Switch v-model="settingStore.ttsOnlineEnabled" class="tts-online-switch" />
+    </SettingItem>
+    <div v-if="settingStore.ttsOnlineEnabled && !onlineReady" class="text-sm text-orange-500 mb-2">
+      {{ say('tts_online_not_ready', 'The online speech component is not ready. Local voices remain available.') }}
+    </div>
+    <div v-if="!settingStore.ttsOnlineEnabled && getOnlineVoice(currentTtsVoice)" class="text-sm opacity-70 mb-2">
+      {{ say('tts_online_paused', 'Online speech is off. The saved voice will be used again when enabled; playback currently uses a local voice.') }}
+    </div>
     <SettingItem :title="$t('tts_voice_setting_title')" :desc="$t('tts_voice_setting_desc')">
       <Select
         v-model="currentTtsVoice"
-        :options="[{ value: '', label: '自动选择' }, ...ttsVoiceList.map(v => ({ value: v.value, label: v.name }))]"
+        :options="[{ value: '', label: automaticLabel }, ...ttsVoiceList.map(v => ({ value: v.value, label: voiceLabel(v) }))]"
         :placeholder="ttsVoiceList.length ? $t('tts_select_placeholder') : $t('tts_no_voice_available')"
-        class="w-80! tts-voice-select"
+        class="w-110! max-w-full tts-voice-select"
       >
-        <Option label="自动选择" value="" />
-        <Option v-for="voice in ttsVoiceList" :key="voice.value" :label="voice.name" :value="voice.value">
-          <div class="flex justify-between items-center w-full">
+        <Option :label="automaticLabel" value="" />
+        <Option v-for="voice in ttsVoiceList" :key="voice.value" :label="voiceLabel(voice)" :value="voice.value" :disabled="voice.disabled">
+          <div class="flex justify-between items-center gap-2 w-full" :title="voiceLabel(voice)">
             <span class="truncate">{{
-              voice.name + `（${voice.localService ? $t('tts_local_voice') : $t('tts_network_voice')}）`
+              voiceLabel(voice) + `（${voice.localService ? $t('tts_local_voice') : $t('tts_network_voice')}）`
             }}</span>
-            <VolumeIcon :time="100" @click.stop="previewTtsVoice(voice.value)" />
+            <VolumeIcon v-if="!voice.disabled" :time="100" @click.stop="previewTtsVoice(voice.value)" />
           </div>
         </Option>
       </Select>
     </SettingItem>
     <div>{{ $t('tts_voice_preview_sentence') }}{{ exampleText }}</div>
-    <div v-if="!ttsVoiceList.length" class="text-sm text-orange-500 mt-1 mb-2">
+    <div v-if="!ttsVoiceList.some(v => !v.disabled)" class="text-sm text-orange-500 mt-1 mb-2">
       {{ $t('tts_no_voice_warning') }}
     </div>
 

@@ -82,6 +82,7 @@ fork 仓库：https://github.com/yhf216/TypeWords
 - 后台日志：.local\logs\server.log、.local\logs\server-error.log。
   TTS 音色可在“设置 → 音效设置”选择；桌面窗口也能使用系统安装的 Windows 英文语音。
   本机已检测到 Microsoft Zira Desktop；选择后可试听，音色会随设置保存。
+  如需更自然的联网音色，打开“允许在线自然语音”，选择 Sonia、Jenny 等；详见 docs\ONLINE-SPEECH.txt。
   窗口错误日志：.local\logs\desktop-error.log；最近一次启动计时：.local\logs\desktop-startup.json。
 - 5567 端口被其他程序占用时，启动器会提示；解决占用后重试，避免随意改端口而改变数据来源。
 - 修复或重新创建桌面快捷方式：PowerShell 中运行 .\Create-DesktopShortcuts.ps1。

@@ -75,6 +75,7 @@ export interface SettingState {
   identifyMethod: IdentifyMethod
   _ignoreWatch: boolean //忽略监听，避免重复保存和上传
   ttsVoiceMap: { key: string; voice: string }[] // 浏览器 TTS 声色映射，key 为 OS+浏览器组合（如 mac+chrome）
+  ttsOnlineEnabled: boolean // 明确允许联网获取自然语音；默认保留本地朗读
   showEtymologyAndRelWords: boolean // 显示词源和相关词
   showWordQuestion: boolean //显示单词选项
   alwaysShowNote: boolean //显示单词选项
@@ -159,6 +160,7 @@ export const getDefaultSettingState = (): SettingState => ({
   identifyMethod: IdentifyMethod.SelfAssessment,
   _ignoreWatch: false,
   ttsVoiceMap: [],
+  ttsOnlineEnabled: false,
   showEtymologyAndRelWords: false,
   showWordQuestion: true,
   alwaysShowNote: true,

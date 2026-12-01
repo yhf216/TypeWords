@@ -1,0 +1,32 @@
+在线自然语音（2026-12-01）
+
+使用
+设置 → 音效设置 → 打开“允许在线自然语音”，再在 TTS 音色中选择并试听。
+提供 13 种经过服务音色列表核对的英语音色：英国 Sonia、Ryan、Libby、Thomas；
+美国 Jenny、Guy、Aria、Ava、Andrew；澳大利亚 Natasha、William；加拿大 Clara、Liam。
+开启后，“自动选择”按口音设置优先采用英式 Sonia 或美式 Jenny；明确选择本地音色时仍使用该音色。
+在线音色用于单词、例句和文章。语速、音量沿用原设置；选择和联网开关均会保存。
+
+联网与回退
+默认关闭。开启后，朗读文本发送给微软 Edge 在线语音服务；无需另外填写 API 密钥。
+不上传词书、学习统计或完整个人配置。在线请求使用 POST，不把朗读文本放在 URL 中。
+音频按文本和音色缓存于 .local/tts-cache/online；已缓存音频可在无外网时复用。
+未命中缓存且网络请求失败时自动尝试 Windows/浏览器本地语音，并给出回退提示。
+关闭联网开关会保留所选在线音色，暂时改用本地朗读；重新开启后恢复选择。
+该开关控制在线自然 TTS；原有单词词典原声及其他联网功能仍遵循各自设置。
+可用性取决于网络与提供方；本地语音和既有词库不依赖在线服务。
+
+安装与维护
+本机已安装到独立环境 .local/online-tts-venv，未更改系统 Python 包。
+需要重新安装时，准备 Python 3.10 或更新版本，运行 .\Setup-OnlineSpeech.ps1。
+当前环境使用 Python 3.14.7；依赖固定在 scripts/requirements-online-tts.txt，edge-tts 版本为 7.4.2。
+安装从 PyPI 下载依赖；日常朗读不自动安装软件。未安装在线组件时仍可本地朗读。
+使用的第三方库：https://github.com/rany2/edge-tts （许可证见该项目）。
+官方音色说明：https://learn.microsoft.com/en-us/azure/ai-services/speech-service/language-support
+
+验证
+单元测试：node --test tests/*.test.mjs。
+独立桌面测试：以 .local/desktop-test-profile、CDP 9228 启动 .local/desktop-candidate/TypeWords.Desktop.exe，
+运行 node scripts/smoke-online-speech.mjs --test-profile。
+测试会清空该可丢弃配置的站点数据，发送固定示例文本，验证英美音色、MP3 解码、缓存、权限、故障回退和设置恢复。
+结果写入 .local/online-speech-results.json；测试数据及音频不提交到 Git。

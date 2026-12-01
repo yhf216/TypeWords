@@ -44,11 +44,11 @@ export function useWordPracticeAudio({ word, volumeIconRef, canSeeSentences }: W
   function playTtsWithGuide(text: string, onEnd?: () => void) {
     if (!ttsVoiceHintShown) {
       const browserKey = getBrowserKey()
-      const hasVoice = settingStore.ttsVoiceMap?.some(v => v.key === browserKey && v.voice)
+      const hasVoice = settingStore.ttsOnlineEnabled || settingStore.ttsVoiceMap?.some(v => v.key === browserKey && v.voice)
       if (!hasVoice) {
         ttsVoiceHintShown = true
         const ins = Toast.warning(
-          '例句默认使用浏览器内置 TTS 发音，若无声请前往「设置 → 音效设置 → TTS 声色」选择可用声色',
+          '可前往「设置 → 音效设置」选择本地音色，或开启在线自然语音并试听。',
           {
             duration: 15000000,
             action: {

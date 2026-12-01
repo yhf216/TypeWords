@@ -17,8 +17,8 @@ export function getSpeechVoices(synth: SpeechSynthesis, timeout = 1500): Promise
   })
 }
 
-export function rankSpeechVoices(voices: SpeechSynthesisVoice[], preferred = '', lang = 'en-US') {
-  const english = voices.filter(voice => /^en(?:-|_)/i.test(voice.lang))
+export function rankSpeechVoices(voices: SpeechSynthesisVoice[], preferred = '', lang = 'en-US', allowNetwork = true) {
+  const english = voices.filter(voice => /^en(?:-|_)/i.test(voice.lang) && (allowNetwork || voice.localService))
   return [...english].sort((a, b) =>
     Number(b.name === preferred) - Number(a.name === preferred) ||
     Number(b.localService) - Number(a.localService) ||
@@ -42,15 +42,17 @@ export async function speakWithBrowser(text: string, options: {
   pitch?: number
   lang: string
   voiceName?: string
+  allowNetwork?: boolean
   onPlay?: () => void
 }): Promise<boolean> {
   if (typeof speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') return false
   const synth = speechSynthesis
-  const ranked = rankSpeechVoices(await getSpeechVoices(synth), options.voiceName, options.lang)
+  const ranked = rankSpeechVoices(await getSpeechVoices(synth), options.voiceName, options.lang, options.allowNetwork !== false)
   const candidates: (SpeechSynthesisVoice | undefined)[] = []
   if (ranked[0]) candidates.push(ranked[0])
   const local = ranked.find(voice => voice.localService && voice !== ranked[0])
   if (local) candidates.push(local)
+  if (!candidates.length && options.allowNetwork === false) return false
   if (!candidates.length) candidates.push(undefined)
   for (const voice of candidates) {
     if (!options.isCurrent()) return false

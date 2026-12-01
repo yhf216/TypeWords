@@ -7,6 +7,7 @@ import { Toast } from '@/base'
 import { withAppBaseURL } from '../utils/base-url'
 import { cancelBrowserSpeech, speakWithBrowser } from '../utils/speech'
 import { getWindowsVoiceName } from '../utils/tts-voices'
+import { EDGE_VOICE_PREFIX, getOnlineVoice, resolveOnlineVoice } from '../../../shared/online-voices'
 
 /**
  * 获取当前浏览器的 OS+浏览器 组合 key，用于 ttsVoiceMap 的索引
@@ -189,6 +190,7 @@ export interface TTsPlayOptions {
   pitch?: number
   lang?: string
   voiceName?: string
+  allowNetwork?: boolean
   onEnd?: () => void
   onError?: () => void
   onPlay?: () => void
@@ -226,40 +228,69 @@ function playMedia(url: string, generation: number, options: TTsPlayOptions): Pr
   })
 }
 
+async function requestSpeechAudio(url: string, generation: number, options: TTsPlayOptions, body?: object, timeout = 18000) {
+  const controller = new AbortController()
+  speechRequest = controller
+  const timer = setTimeout(() => controller.abort(), timeout)
+  try {
+    const response = await fetch(withAppBaseURL(url), {
+      signal: controller.signal,
+      ...(body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
+    })
+    if (response.ok && generation === wordPlaybackGeneration) {
+      const audio = await response.blob()
+      if (generation === wordPlaybackGeneration) {
+        if (blobUrl) URL.revokeObjectURL(blobUrl)
+        blobUrl = URL.createObjectURL(audio)
+        return await playMedia(blobUrl, generation, options)
+      }
+    }
+  } catch {} finally {
+    clearTimeout(timer)
+    if (speechRequest === controller) speechRequest = undefined
+  }
+  return false
+}
+
+let lastOnlineFallbackNotice = 0
 async function playSpeechFallback(text: string, generation: number, options: TTsPlayOptions, allowOnline: boolean) {
   const current = () => generation === wordPlaybackGeneration
   const windowsVoice = getWindowsVoiceName(options.voiceName)
+  const onlineVoice = resolveOnlineVoice(options.voiceName, options.allowNetwork === true, options.lang)
+  const onlineSelection = !!onlineVoice || !!getOnlineVoice(options.voiceName)
   let ok = false
-  try {
-    if (!windowsVoice) {
-      ok = await speakWithBrowser(text, {
+  let browserTried = false
+  const browserSpeech = async () => {
+    browserTried = true
+    try {
+      return await speakWithBrowser(text, {
         isCurrent: current, rate: options.rate ?? 1, volume: options.volume ?? 1,
-        pitch: options.pitch, lang: options.lang ?? 'en-US', voiceName: options.voiceName, onPlay: options.onPlay,
+        pitch: options.pitch, lang: options.lang ?? 'en-US', voiceName: options.voiceName,
+        allowNetwork: options.allowNetwork === true && !onlineSelection, onPlay: options.onPlay,
       })
-    }
-  } catch {}
+    } catch { return false }
+  }
+  if (onlineVoice) {
+    ok = await requestSpeechAudio('/api/online-speech', generation, options, {
+      text, voice: EDGE_VOICE_PREFIX + onlineVoice.shortName,
+      allowNetwork: typeof navigator === 'undefined' || navigator.onLine !== false,
+    }, 9500)
+  }
+  if (!current()) return
+  if (!ok && !windowsVoice && !onlineSelection) ok = await browserSpeech()
   if (!current()) return
   if (!ok) {
-    const controller = new AbortController()
-    speechRequest = controller
-    const timer = setTimeout(() => controller.abort(), 18000)
-    try {
-      const query = new URLSearchParams({ text, voice: windowsVoice, lang: options.lang ?? 'en-US' })
-      const response = await fetch(withAppBaseURL(`/api/local-speech?${query}`), { signal: controller.signal })
-      if (response.ok && current()) {
-        const audio = await response.blob()
-        if (current()) {
-          blobUrl = URL.createObjectURL(audio)
-          ok = await playMedia(blobUrl, generation, options)
-        }
-      }
-    } catch {} finally {
-      clearTimeout(timer)
-      if (speechRequest === controller) speechRequest = undefined
+    const query = new URLSearchParams({ text, voice: windowsVoice, lang: options.lang ?? 'en-US' })
+    ok = await requestSpeechAudio(`/api/local-speech?${query}`, generation, options)
+    if (ok && onlineVoice && Date.now() - lastOnlineFallbackNotice > 30000) {
+      lastOnlineFallbackNotice = Date.now()
+      Toast.warning('在线语音暂不可用，已改用本地语音。')
     }
   }
   if (!current()) return
-  if (!ok && allowOnline) {
+  if (!ok && !browserTried) ok = await browserSpeech()
+  if (!current()) return
+  if (!ok && allowOnline && options.allowNetwork) {
     ok = await playMedia(`${PronunciationApi}${encodeURIComponent(text)}&type=${options.lang === 'en-GB' ? 1 : 2}`, generation, options)
   }
   if (!current()) return
@@ -307,6 +338,13 @@ export function usePlayWordAudio() {
       rate: playbackRate, volume: settingStore.wordSoundVolume / 100, onEnd, onPlay,
       lang: settingStore.soundType === 'uk' ? 'en-GB' : 'en-US',
       voiceName: settingStore.ttsVoiceMap?.find(v => v.key === getBrowserKey())?.voice,
+      allowNetwork: settingStore.ttsOnlineEnabled,
+    }
+    if (resolveOnlineVoice(options.voiceName, options.allowNetwork, options.lang)) {
+      void playSpeechFallback(word, generation, options, true).catch(() => {
+        if (generation === wordPlaybackGeneration) Toast.error('暂时无法播放发音，请稍后重试。')
+      })
+      return
     }
     const url = `${PronunciationApi}${encodeURIComponent(word)}&type=${settingStore.soundType === 'uk' ? 1 : 2}`
     void playMedia(url, generation, options).then(ok => {
@@ -330,6 +368,7 @@ export function useTTsPlayAudio() {
       rate: settingStore.wordSoundSpeed, volume: settingStore.wordSoundVolume / 100,
       lang: settingStore.soundType === 'uk' ? 'en-GB' : 'en-US',
       voiceName: settingStore.ttsVoiceMap?.find(v => v.key === getBrowserKey())?.voice,
+      allowNetwork: settingStore.ttsOnlineEnabled,
       ...options,
     }, true).catch(() => {
       if (generation === wordPlaybackGeneration) {
